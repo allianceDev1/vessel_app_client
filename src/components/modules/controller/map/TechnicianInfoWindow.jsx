@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useGoogleMap } from './MapContext';
 import {
-    geoPointToLatLng,
+    getMapPosition,
     getTechnicianStatusMeta,
     formatSpeed,
     formatRelativeTime,
@@ -70,11 +70,7 @@ export const TechnicianInfoWindow = ({ technicians = [], travels = [] }) => {
             return;
         }
 
-        const pos = geoPointToLatLng(technician.location) || (
-            technician.latitude && technician.longitude
-                ? { lat: technician.latitude, lng: technician.longitude }
-                : null
-        );
+        const pos = getMapPosition(technician);
 
         if (pos) {
             infoWindowRef.current.setPosition(pos);
@@ -96,9 +92,9 @@ export const TechnicianInfoWindow = ({ technicians = [], travels = [] }) => {
             dispatch(setSelectedTravel(travelId));
 
             // Fit travel bounds
-            const origin = geoPointToLatLng(activeTravel?.origin?.location);
-            const dest = geoPointToLatLng(activeTravel?.destination?.location);
-            const current = geoPointToLatLng(technician.location);
+            const origin = getMapPosition(activeTravel?.origin);
+            const dest = getMapPosition(activeTravel?.destination);
+            const current = getMapPosition(technician);
 
             const points = [origin, dest, current].filter(Boolean);
             if (points.length > 0) {

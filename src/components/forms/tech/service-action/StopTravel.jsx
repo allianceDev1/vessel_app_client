@@ -6,13 +6,14 @@ import { api } from '../../../../api';
 import { modal, toast } from '../../../../redux/features/non_persisted/miniSystemSlice';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { getRequiredVisitLocation } from '../../../../utils/services/location_services';
 
 const StopTravel = ({ registrationId, visitId }) => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
     const queryClient = useQueryClient()
     const [loading, setLoading] = useState('')
-    const [form, setForm] = useState({ reason: null })
+    const [form, setForm] = useState({ reason: '' })
 
 
     const handleSubmit = async (e) => {
@@ -21,8 +22,10 @@ const StopTravel = ({ registrationId, visitId }) => {
         try {
             setLoading('submit')
 
+            const location = await getRequiredVisitLocation()
             await api.ssTv2Axios.post(`/registered-service/${registrationId}/stop-travel`, {
-                reason: form?.reason,
+                reason: form.reason.trim(),
+                location,
                 visit_uuid: visitId
             })
 
@@ -35,9 +38,8 @@ const StopTravel = ({ registrationId, visitId }) => {
 
             navigate('/tech/schedules')
 
-            queryClient.removeQueries({
-                queryKey: ['tech_schedule_profile']
-            })
+            void queryClient.invalidateQueries({ queryKey: ['tech_schedule_profile'] })
+            void queryClient.invalidateQueries({ queryKey: ['tech_schedules'] })
 
         } catch (error) {
             dispatch(toast.push({
@@ -57,9 +59,9 @@ const StopTravel = ({ registrationId, visitId }) => {
                     Once you submit the reason, a cancellation message will be sent to the customer, and the service will
                     return to the schedule list with a scheduled status, allowing you to create a new visit at a later time.
                 </p>
-                <Textarea label={'Reason of stop'} type='text' value={form?.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} required />
+                <Textarea label={'Reason for stopping'} maxLength={500} value={form?.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} required />
                 <Button label={'Stop Travel'} spinIcon={loading} severity={'danger'} rounded
-                    disabled={!form?.reason || form?.reason?.length < 4} />
+                    type='submit' disabled={Boolean(loading) || form.reason.trim().length < 4} />
             </form>
         </div>
     )

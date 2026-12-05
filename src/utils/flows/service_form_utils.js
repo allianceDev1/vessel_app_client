@@ -49,7 +49,7 @@ export const findSpareTypeAmount = (
         default:
             throw new Error(`Unsupported amountType: ${amountType}`);
     }
-  
+
     // Warranty override (only charged becomes zero)
     if (warranty === true) {
         pricing.charged = 0;
@@ -76,7 +76,7 @@ export const findTdsStatus = (inputValue = 0, outputValue = 0, productInfo = {})
     }
 
     // TYPE : UV
-    if (productInfo?.hasUV) {
+    if (productInfo?.hasUV && !productInfo?.hasRo) {
         if (outputValue > (inputValue + 50)) {
             return 'HIGH'
         } else {

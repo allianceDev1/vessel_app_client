@@ -52,7 +52,7 @@ const SubmitForm = ({ modalId, unenablePayment, review, payment }) => {
         try {
 
             const grandTotal = calculateBillsSummery(review?.bills ?? [], review?.zero_fee_items ?? [])
-            const allPaymentMethods = payment?.payment_methods ?? []
+            const allPaymentMethods = [...(payment?.payment_methods ?? [])]
 
             if (payment?.compliment_amount > 0 && review?.is_ready_to_pay && grandTotal > 0) {
 

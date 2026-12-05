@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useGoogleMap } from './MapContext';
-import { createTechnicianIcon, geoPointToLatLng } from '../../../../utils/map.utils';
+import { createTechnicianIcon, getMapPosition } from '../../../../utils/map.utils';
 import { setSelectedTechnician } from '../../../../redux/features/mapSlice';
 
 export const TechnicianMarkers = ({ technicians = [] }) => {
@@ -24,7 +24,7 @@ export const TechnicianMarkers = ({ technicians = [] }) => {
 
             activeIds.add(id);
 
-            const position = geoPointToLatLng(tech.location) || (tech.latitude && tech.longitude ? { lat: tech.latitude, lng: tech.longitude } : null);
+            const position = getMapPosition(tech);
             if (!position) return;
 
             // Check filter match

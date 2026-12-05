@@ -42,11 +42,13 @@ export const SERVICE_PRIORITY_TEXT = Object.fromEntries(
     Object.entries(SERVICE_PRIORITY).map(([key, value]) => [value, toStandardText(key)])
 );
 
+export const ON_VISIT_REGISTRATION_STATUS = 4
+
 export const SERVICE_REG_STATUS_LIST = [
     { key: 1, label: "Registered", bg: "var(--status-neutral-bg)", text: "var(--status-neutral-text)", border: "var(--status-neutral-border)" },
     { key: 2, label: "Proceed", bg: "var(--status-blue-bg)", text: "var(--status-blue-text)", border: "var(--status-blue-border)" },
     { key: 3, label: "Scheduled", bg: "var(--status-purple-bg)", text: "var(--status-purple-text)", border: "var(--status-purple-border)" },
-    { key: 4, label: "On Visit", bg: "var(--status-orange-bg)", text: "var(--status-orange-text)", border: "var(--status-orange-border)" },
+    { key: ON_VISIT_REGISTRATION_STATUS, label: "On Visit", bg: "var(--status-orange-bg)", text: "var(--status-orange-text)", border: "var(--status-orange-border)" },
     { key: 5, label: "Closed", bg: "var(--status-success-bg)", text: "var(--status-success-text)", border: "var(--status-success-border)" },
     { key: 6, label: "Cancelled", bg: "var(--status-danger-bg)", text: "var(--status-danger-text)", border: "var(--status-danger-border)" }
 ]
