@@ -5,8 +5,9 @@ import { useParams } from 'react-router-dom'
 import { api } from '../../../../api'
 import SkeletonGrid from '../../../UI_Primitives/skeleton/SkeletonGrid'
 import ErrorState from '../../../UI_Primitives/ui-states/ErrorState'
-import { TbEye, TbEyeOff, TbMapPin, TbMoodSpark } from 'react-icons/tb'
-import { redirectViewLocation } from '../../../../utils/services/location_services'
+import { TbEye, TbEyeOff, TbMoodSpark } from 'react-icons/tb'
+import googleMapsIcon from '../../../../assets/images/icons/google-maps.png'
+import { geoPointToLatLng } from '../../../../utils/map.utils'
 import Badge from '../../../UI_Primitives/badge/Badge'
 
 const AboutCustomer = () => {
@@ -23,12 +24,11 @@ const AboutCustomer = () => {
         staleTime: 60_000
     })
 
-    const handleViewLocation = () => {
-        if (!data?.address?.location?.length) {
-            return
-        }
-        redirectViewLocation(null, data?.address?.location?.[0], data?.address?.location?.[1], data?.address?.place, data?.address?.post)
-    };
+    const mapPosition = geoPointToLatLng(data?.address?.map_position)
+    const coordinates = mapPosition ? `${mapPosition.lat}, ${mapPosition.lng}` : null
+    const mapLink = mapPosition
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${mapPosition.lat},${mapPosition.lng}`)}`
+        : null
 
     const renderNumberItem = (key, label, value) => {
         const hasValue = Boolean(value)
@@ -104,15 +104,19 @@ const AboutCustomer = () => {
                             <p className='text-value'>{data?.address?.land_mark}</p>
                         </div>
                     </div>
-                    <div className="item location" onClick={handleViewLocation}>
+                    {mapLink ? <a className="item location" href={mapLink} target="_blank" rel="noreferrer"
+                        aria-label={`Open customer location on map (${coordinates})`}>
                         <p className='label'>Map Location</p>
                         <div>
-                            <p className='text-value'>{data?.address?.location?.length
-                                ? `${data?.address?.location?.[0]}, ${data?.address?.location?.[1]}`
-                                : 'Not available'}</p>
-                            {data?.address?.location?.length ? <TbMapPin /> : ""}
+                            <p className='text-value'>{coordinates}</p>
+                            <img className="map-icon" src={googleMapsIcon} alt="" width={40} height={40} />
                         </div>
-                    </div>
+                    </a> : <div className="item">
+                        <p className='label'>Map Location</p>
+                        <div>
+                            <p className='text-value'>Not available</p>
+                        </div>
+                    </div>}
                     {renderNumberItem('primary', 'Primary Number', data?.primary_number)}
                     {renderNumberItem('secondary', 'Secondary Number', data?.secondary_number)}
                     {renderNumberItem('whatsapp', 'Whatsapp Number', data?.whatsapp_number)}

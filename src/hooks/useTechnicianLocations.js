@@ -1,3 +1,4 @@
+import { getMapPosition, latLngToGeoPoint } from '../utils/map.utils';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import mapApi from '../services/map.api';
@@ -35,11 +36,7 @@ export const useTechnicianLocations = () => {
                         next[id] = {
                             ...(next[id] || {}),
                             ...t,
-                            // Ensure standard coordinates
-                            location: t.location || {
-                                type: 'Point',
-                                coordinates: [t.longitude || 0, t.latitude || 0],
-                            },
+                            map_position: getMapPosition(t),
                         };
                     }
                 });
@@ -59,18 +56,17 @@ export const useTechnicianLocations = () => {
             const id = payload.technicianId;
             const existing = prev[id] || {};
 
-            const lat = Number(payload.latitude);
-            const lng = Number(payload.longitude);
+            const position = getMapPosition(payload);
+            if (!position) return prev;
+            const { lat, lng } = position;
 
             return {
                 ...prev,
                 [id]: {
                     ...existing,
                     ...payload,
-                    location: {
-                        type: 'Point',
-                        coordinates: [lng, lat],
-                    },
+                    location: latLngToGeoPoint(lat, lng),
+                    map_position: position,
                     latitude: lat,
                     longitude: lng,
                     accuracy: payload.accuracy ?? existing.accuracy,

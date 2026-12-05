@@ -22,7 +22,7 @@
 
                 .label {
                     font-size: 13px;
-                    color: var((--text-tertiary));
+                    color: var(--text-tertiary);
                 }
 
                 div {
@@ -58,6 +58,42 @@
                     grid-column: span 1;
                 }
             }
+        }
+    }
+}
+.visit-cancellation-info {
+    overflow-wrap: anywhere;
+
+    .detail-note,
+    .location-link {
+        margin-top: 5px;
+        font-size: 13px;
+    }
+
+    .detail-note {
+        color: var(--text-tertiary);
+    }
+
+    .location-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--color-primary-text);
+        text-decoration: underline;
+
+        svg {
+            flex-shrink: 0;
+        }
+    }
+
+    .cancellation-code {
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.1em;
+    }
+
+    @media screen and (min-width: 1001px) {
+        .reason-full-row {
+            grid-column: 1 / -1;
         }
     }
 }

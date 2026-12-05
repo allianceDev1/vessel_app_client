@@ -7,6 +7,8 @@ import Badge from '../../../UI_Primitives/badge/Badge'
 import { getContrastText } from '../../../../utils/helpers/color-utils'
 import { toStandardText } from '../../../../utils/helpers/text-formatting'
 
+const amountFormatter = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
+
 const CompletedServiceTable = () => {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
@@ -24,6 +26,9 @@ const CompletedServiceTable = () => {
         'Product Type': 'product_type',
         'Reg No': 'registration_id',
         'Product Id': 'product_id',
+        'Call count': 'call_count',
+        'Amount': 'amount',
+        'Service Srl No': 'service_srl_no',
     })[id] || id
 
     const allowedKeys = ['fl', 'view_type'];
@@ -81,13 +86,18 @@ const CompletedServiceTable = () => {
                         'Product Type': toStandardText(item.product_type),
                         'Origin': toStandardText(item.origin_category),
                         'Service': item.category_name,
+                        'Call count': item.call_count,
+                        'Amount': item.amount,
                         'Service Srl No': item.service_srl_no,
                         'Reg No': item.registration_id,
                         'Technician': item.technician,
                         package_id: item.package_id,
                         package_name: item.package_name,
                         package_color_code: item.package_color_code,
-                        _rowStyle: { cursor: 'pointer' },
+                        _rowStyle: {
+                            cursor: 'pointer',
+                            backgroundColor: item.is_repeat ? 'var(--color-danger-bg)' : undefined,
+                        },
                         _rowNavigateUrl: `/controller/completed/service-job/${item.service_srl_no}/pl/${item.product_id}`,
                     }
 
@@ -127,7 +137,8 @@ const CompletedServiceTable = () => {
             case 'product': {
                 setColumnVisibility({
                     'Customer name': false,
-                    'Origin': false
+                    'Origin': false,
+                    'Service Srl No': false,
                 })
 
                 return [
@@ -154,6 +165,15 @@ const CompletedServiceTable = () => {
                         },
                     },
                     { header: 'Service', accessorKey: 'Service' },
+                    { header: 'Call count', accessorKey: 'Call count' },
+                    {
+                        header: 'Amount',
+                        accessorKey: 'Amount',
+                        cell: ({ getValue }) => {
+                            const amount = getValue()
+                            return amount == null ? '' : amountFormatter.format(amount)
+                        },
+                    },
                     { header: 'Service Srl No', accessorKey: 'Service Srl No' },
                     { header: 'Reg No', accessorKey: 'Reg No', enableSorting: false },
                     { header: 'Technician', accessorKey: 'Technician', enableSorting: false },

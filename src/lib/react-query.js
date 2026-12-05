@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query'
+import { defaultShouldDehydrateQuery, QueryClient } from '@tanstack/react-query'
 import { persistQueryClient } from '@tanstack/react-query-persist-client'
 import { app_version } from '../config/app_config'
 
@@ -56,7 +56,10 @@ persistQueryClient({
     queryClient,
     persister: localStoragePersister,
     maxAge: MAX_AGE,
-    buster: app_version
+    buster: app_version,
+    dehydrateOptions: {
+        shouldDehydrateQuery: query => query.meta?.persist !== false && defaultShouldDehydrateQuery(query),
+    },
 })
 
 

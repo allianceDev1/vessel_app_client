@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useGoogleMap } from './MapContext';
-import { geoPointToLatLng } from '../../../../utils/map.utils';
+import { getCustomerMapPosition } from '../../../../utils/map.utils';
 import { setSelectedCustomer } from '../../../../redux/features/mapSlice';
 import { TbUser, TbMapPin, TbArrowRight, TbX } from 'react-icons/tb';
 
@@ -49,7 +49,7 @@ export const CustomerInfoWindow = ({ customers = [] }) => {
             return;
         }
 
-        const pos = geoPointToLatLng(customer.location);
+        const pos = getCustomerMapPosition(customer);
         if (pos) {
             infoWindowRef.current.setPosition(pos);
             infoWindowRef.current.open(map);

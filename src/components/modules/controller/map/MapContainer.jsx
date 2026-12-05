@@ -1,3 +1,4 @@
+import { getMapPosition } from '../../../../utils/map.utils';
 import React, { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { MapContext } from './MapContext';
@@ -74,16 +75,7 @@ export const MapContainer = ({
             if (type === 'ALL_TECH') {
                 const technicians = payload || [];
                 const validPoints = technicians
-                    .map((t) => {
-                        const coords = t?.location?.coordinates;
-                        if (coords && coords.length === 2 && (coords[0] !== 0 || coords[1] !== 0)) {
-                            return { lat: Number(coords[1]), lng: Number(coords[0]) };
-                        }
-                        if (t?.latitude && t?.longitude) {
-                            return { lat: Number(t.latitude), lng: Number(t.longitude) };
-                        }
-                        return null;
-                    })
+                    .map(getMapPosition)
                     .filter(Boolean);
 
                 if (validPoints.length === 1) {

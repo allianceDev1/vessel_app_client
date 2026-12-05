@@ -1,0 +1,17 @@
+.tech-cancel-visit-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    .form-note {
+        color: var(--text-tertiary);
+        font-size: 14px;
+        line-height: 1.5;
+    }
+
+    .code-field .input-text {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.2em;
+    }
+}

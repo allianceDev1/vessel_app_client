@@ -8,7 +8,7 @@ import UnscheduleService from '../../../components/forms/tech/schedule-service/U
 import StartTravel from '../../../components/modules/tech/service-action/StartTravel'
 import StopTravel from '../../../components/forms/tech/service-action/StopTravel'
 import StartWork from '../../../components/modules/tech/service-action/StartWork'
-import StopWork from '../../../components/modules/tech/service-action/StopWork'
+import CancelVisit from '../../../components/modules/tech/service-action/CancelVisit'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../../../api'
 import { sfActions } from '../../../redux/features/persisted/applicationSlice'
@@ -129,10 +129,10 @@ const ActionButtons = ({ regData, workKeyParse }) => {
 
     }
 
-    const handleStopWork = () => {
+    const handleCancelVisit = () => {
         dispatch(modal.push({
-            title: 'Stop Current Work',
-            body: <StopWork workKey={serviceForm?.work_key} />
+            title: 'Cancel Visit',
+            body: <CancelVisit registrationId={regData?.registration_id} visitId={regData?.last_visit?.visit_id} />
         }))
     }
 
@@ -192,8 +192,8 @@ const ActionButtons = ({ regData, workKeyParse }) => {
                 {/* On Attend */}
                 {regData?.status?.status === 4 && regData?.last_visit?.visit_status === 2 ?
                     <>
-                        <Button icon={<TbPlayerStop />} label={'Stop work'} rounded severity={'danger'} style={{ width: '100%' }}
-                            onClick={handleStopWork} spinIcon={loading === 'stop'} />
+                        <Button icon={<TbPlayerStop />} label={'Cancel Visit'} rounded severity={'danger'} style={{ width: '100%' }}
+                            onClick={handleCancelVisit} />
                         <Button icon={<TbPlayerPlay />} label={'Continue work'} rounded severity={'primary'} style={{ width: '100%' }}
                             onClick={handleContinueWork} spinIcon={loading === 'continue'} disabled={serviceForm?.work_key && regData?.last_visit?.visit_id !== workKeyParse?.visit_uuid} />
                     </>

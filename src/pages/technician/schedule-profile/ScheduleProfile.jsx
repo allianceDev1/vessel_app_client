@@ -1,3 +1,4 @@
+import { getCustomerMapPosition } from '../../../utils/map.utils';
 import React, { useEffect, useMemo } from 'react'
 import './schedule-profile.scss';
 import NameCard from '../../../components/modules/tech/customer-profile/NameCard';
@@ -142,8 +143,7 @@ const ScheduleProfile = () => {
         location={{
           place: customer?.address?.place,
           post: customer?.address?.post,
-          lat: customer?.location?.coordinates?.[0] || null,
-          lng: customer?.location?.coordinates?.[1] || null
+          ...getCustomerMapPosition(customer)
         }}
         directionButton
         route={regService?.last_visit?.route || {}}

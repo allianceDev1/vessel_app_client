@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { MarkerClusterer } from '@googlemaps/markerclusterer';
 import { useGoogleMap } from './MapContext';
-import { createCustomerIcon, geoPointToLatLng } from '../../../../utils/map.utils';
+import { createCustomerIcon, getCustomerMapPosition } from '../../../../utils/map.utils';
 import { setSelectedCustomer } from '../../../../redux/features/mapSlice';
 
 export const CustomerMarkers = ({ customers = [] }) => {
@@ -42,7 +42,7 @@ export const CustomerMarkers = ({ customers = [] }) => {
         const newMarkers = [];
 
         customers.forEach((customer) => {
-            const position = geoPointToLatLng(customer.location);
+            const position = getCustomerMapPosition(customer);
             if (!position) return;
 
             const cid = customer.cid || customer._id;
