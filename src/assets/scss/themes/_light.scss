@@ -23,7 +23,7 @@
   --text-placeholder: var(--color-neutral-450);
 
   --text-inverse: var(--color-neutral-0);
-  --text-inverse-alt: var(--color-neutral-100);
+  --text-inverse-alt: var(--color-neutral-75);
 
 
   // =========================================================
@@ -50,8 +50,8 @@
 
   --border-light: var(--color-neutral-150);
   --border-default: var(--color-neutral-200);
-  --border-medium: var(--color-neutral-300);
-  --border-dark: var(--color-neutral-400);
+  --border-medium: var(--color-neutral-250);
+  --border-dark: var(--color-neutral-350);
 
   --border-disabled: var(--color-neutral-200);
   --border-focus: var(--color-primary);
@@ -68,10 +68,10 @@
   --color-primary-bg: var(--color-primary-light-50);
   --color-primary-bg-hover: var(--color-primary-light-100);
 
-  --color-primary-text: var(--color-primary-light-600);
+  --color-primary-text: var(--color-primary-light-700);
 
-  --color-primary-border: var(--color-primary-light-500);
-  --color-primary-border-hover: var(--color-primary-light-600);
+  --color-primary-border: var(--color-primary-light-400);
+  --color-primary-border-hover: var(--color-primary-light-500);
 
 
   // =========================================================
@@ -85,10 +85,10 @@
   --color-success-bg: var(--color-success-light-50);
   --color-success-bg-hover: var(--color-success-light-100);
 
-  --color-success-text: var(--color-success-light-600);
+  --color-success-text: var(--color-success-light-700);
 
-  --color-success-border: var(--color-success-light-500);
-  --color-success-border-hover: var(--color-success-light-600);
+  --color-success-border: var(--color-success-light-400);
+  --color-success-border-hover: var(--color-success-light-500);
 
 
   // =========================================================
@@ -102,10 +102,10 @@
   --color-danger-bg: var(--color-danger-light-50);
   --color-danger-bg-hover: var(--color-danger-light-100);
 
-  --color-danger-text: var(--color-danger-light-600);
+  --color-danger-text: var(--color-danger-light-700);
 
-  --color-danger-border: var(--color-danger-light-500);
-  --color-danger-border-hover: var(--color-danger-light-600);
+  --color-danger-border: var(--color-danger-light-400);
+  --color-danger-border-hover: var(--color-danger-light-500);
 
 
   // =========================================================
@@ -119,10 +119,10 @@
   --color-warning-bg: var(--color-warning-light-50);
   --color-warning-bg-hover: var(--color-warning-light-100);
 
-  --color-warning-text: var(--color-warning-light-900);
+  --color-warning-text: var(--color-warning-light-800);
 
-  --color-warning-border: var(--color-warning-light-500);
-  --color-warning-border-hover: var(--color-warning-light-600);
+  --color-warning-border: var(--color-warning-light-400);
+  --color-warning-border-hover: var(--color-warning-light-500);
 
 
   // =========================================================
@@ -136,39 +136,39 @@
   --color-info-bg: var(--color-info-light-50);
   --color-info-bg-hover: var(--color-info-light-100);
 
-  --color-info-text: var(--color-info-light-800);
+  --color-info-text: var(--color-info-light-700);
 
-  --color-info-border: var(--color-info-light-500);
-  --color-info-border-hover: var(--color-info-light-600);
+  --color-info-border: var(--color-info-light-400);
+  --color-info-border-hover: var(--color-info-light-500);
 
 
   // =========================================================
   // STATUS BADGES / TABLE CELLS
   // =========================================================
 
-  --status-neutral-bg: rgba(107, 114, 128, 0.12);
-  --status-neutral-text: #6B7280;
-  --status-neutral-border: rgba(107, 114, 128, 0.25);
+  --status-neutral-bg: rgba(100, 116, 139, 0.12);
+  --status-neutral-text: #475569;
+  --status-neutral-border: rgba(100, 116, 139, 0.25);
 
-  --status-blue-bg: rgba(37, 99, 235, 0.12);
-  --status-blue-text: #2563EB;
-  --status-blue-border: rgba(37, 99, 235, 0.25);
+  --status-blue-bg: rgba(21, 101, 240, 0.10);
+  --status-blue-text: #0F52CC;
+  --status-blue-border: rgba(21, 101, 240, 0.24);
 
-  --status-purple-bg: rgba(124, 58, 237, 0.12);
-  --status-purple-text: #7C3AED;
-  --status-purple-border: rgba(124, 58, 237, 0.25);
+  --status-purple-bg: rgba(124, 58, 237, 0.10);
+  --status-purple-text: #6D28D9;
+  --status-purple-border: rgba(124, 58, 237, 0.24);
 
-  --status-orange-bg: rgba(234, 88, 12, 0.12);
-  --status-orange-text: #EA580C;
-  --status-orange-border: rgba(234, 88, 12, 0.25);
+  --status-orange-bg: rgba(200, 112, 8, 0.12);
+  --status-orange-text: #9A4E06;
+  --status-orange-border: rgba(200, 112, 8, 0.25);
 
-  --status-success-bg: rgba(22, 163, 74, 0.12);
-  --status-success-text: #16A34A;
-  --status-success-border: rgba(22, 163, 74, 0.25);
+  --status-success-bg: rgba(21, 128, 61, 0.10);
+  --status-success-text: #126E34;
+  --status-success-border: rgba(21, 128, 61, 0.24);
 
-  --status-danger-bg: rgba(220, 38, 38, 0.12);
-  --status-danger-text: #DC2626;
-  --status-danger-border: rgba(220, 38, 38, 0.25);
+  --status-danger-bg: rgba(207, 30, 50, 0.10);
+  --status-danger-text: #B51729;
+  --status-danger-border: rgba(207, 30, 50, 0.24);
 
 
   // =========================================================
@@ -186,19 +186,19 @@
   // SHADOW
   // =========================================================
 
-  --shadow-xs: rgba(43, 43, 43, 0.05);
-  --shadow-sm: rgba(43, 43, 43, 0.10);
-  --shadow-md: rgba(43, 43, 43, 0.15);
-  --shadow-lg: rgba(43, 43, 43, 0.25);
+  --shadow-xs: rgba(15, 23, 42, 0.04);
+  --shadow-sm: rgba(15, 23, 42, 0.08);
+  --shadow-md: rgba(15, 23, 42, 0.12);
+  --shadow-lg: rgba(15, 23, 42, 0.18);
 
 
   // =========================================================
   // OVERLAY / ALPHA
   // =========================================================
 
-  --overlay-light: color-mix(in srgb, var(--color-neutral-0) 80%, transparent);
+  --overlay-light: color-mix(in srgb, var(--color-neutral-0) 82%, transparent);
 
-  --overlay-dark: color-mix(in srgb, var(--color-neutral-1000) 50%, transparent);
+  --overlay-dark: color-mix(in srgb, var(--color-neutral-950) 45%, transparent);
 
 
 }

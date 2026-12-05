@@ -19,12 +19,22 @@ body {
 
 
 .tooltip {
-    background-color: wheat;
-    color: black;
-    border: 1px solid #e2e8f0;
+    background-color: var(--surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-default);
+    box-shadow: 0 2px 6px var(--shadow-sm);
     border-radius: 8px;
     padding: 2px 8px;
     font-size: 13px;
+}
+
+.recharts-cartesian-axis-tick-value {
+    fill: var(--text-tertiary);
+}
+
+.recharts-cartesian-axis-line,
+.recharts-cartesian-axis-tick-line {
+    stroke: var(--border-light);
 }
 
 .dark {
@@ -32,14 +42,5 @@ body {
         background-color: var(--surface-3);
         color: var(--text-primary);
         border-color: var(--border-default);
-    }
-
-    .recharts-cartesian-axis-tick-value {
-        fill: var(--text-tertiary);
-    }
-
-    .recharts-cartesian-axis-line,
-    .recharts-cartesian-axis-tick-line {
-        stroke: var(--border-light);
     }
 }

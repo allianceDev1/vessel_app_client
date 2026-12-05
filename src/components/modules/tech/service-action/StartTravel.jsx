@@ -5,43 +5,19 @@ import Button from '../../../UI_Primitives/buttons/Button';
 import { useDispatch } from 'react-redux';
 import { api } from '../../../../api';
 import { modal, toast } from '../../../../redux/features/non_persisted/miniSystemSlice';
-import { getLocation } from '../../../../utils/services/location_services';
-import env from '../../../../config/env';
-import { TbInfoCircle } from 'react-icons/tb';
+import { getRequiredVisitLocation } from '../../../../utils/services/location_services';
 
 const StartTravel = ({ registrationId, proceedTravel }) => {
     const dispatch = useDispatch();
     const [loading, setLoading] = useState('')
     const [isProceed, setIsProceed] = useState(false)
-    const [actionError, setActionError] = useState({ error: false, title: null, description: null })
 
 
     const handleProceed = async () => {
         try {
             setLoading('submit')
 
-            // collect location
-            const locationData = await getLocation()
-
-            const locationAccess = locationData.latitude && locationData.longitude
-
-            if (env.APP_SETTINGS.TECH_LOCATION_ACCESS === 'REQUIRED' && !locationAccess) {
-                setActionError({
-                    error: true,
-                    title: "Location access denied",
-                    description: "We need your location to start travel. Please turn on location services and allow location access, then try again."
-                })
-                return;
-            }
-
-            const location = {
-                location_access: locationAccess ? true : false,
-                coordinates: [locationData.latitude, locationData.longitude],
-                accuracy: locationData?.accuracy || null,
-                speed: locationData?.speed || null,
-                timestamp: locationData?.timestamp || null,
-            }
-
+            const location = await getRequiredVisitLocation()
             const visit = await api.ssTv2Axios.post(`/registered-service/${registrationId}/start-travel`, { location })
             setIsProceed(true)
             proceedTravel(visit.visit_uuid)
@@ -60,15 +36,7 @@ const StartTravel = ({ registrationId, proceedTravel }) => {
     return (
         <div className="tech-start-travel-container">
 
-            {actionError?.error ? <>
-                <div className="text-section">
-                    <TbInfoCircle size={60} color='red' />
-                    <h2>{actionError?.title}</h2>
-                    <p> {actionError?.description} </p>
-                </div>
-                <Button label={'Close'} rounded severity={'secondary'} style={{ width: '100%' }} onClick={() => dispatch(modal.pull.all())} />
-            </>
-                : isProceed
+            {isProceed
                     ? <>
                         <div className="image-section">
                             <img src={RunningImage} alt='traveler' />

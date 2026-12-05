@@ -1,8 +1,9 @@
-import { decodePolyline } from '../map.utils';
+import { decodePolyline, geoPointToLatLng } from '../map.utils';
 
-export const redirectViewLocation = (placeId = null, customerLat, customerLng, place, post) => {
+export const redirectViewLocation = (placeId = null, customerLat, customerLng) => {
 
-    if (!placeId && !customerLat && !customerLng && (!place && !post)) {
+    const position = geoPointToLatLng({ lat: customerLat, lng: customerLng });
+    if (!placeId && !position) {
         return;
     }
 
@@ -10,7 +11,7 @@ export const redirectViewLocation = (placeId = null, customerLat, customerLng, p
 
     if (placeId) {
         mapsUrl = `https://www.google.com/maps/place/?q=place_id:${placeId}`;
-    } else if (customerLat && customerLng) {
+    } else if (position) {
 
         mapsUrl = `https://www.google.com/maps/search/?api=1&query=${customerLat},${customerLng}&z=12&t=m`;
     }
@@ -21,7 +22,8 @@ export const redirectViewLocation = (placeId = null, customerLat, customerLng, p
 export const redirectDirectionLocation = async (placeId, customerLat, customerLng, route = null) => {
     const polyline = typeof route === 'string' ? route : route?.polyline;
 
-    if (!placeId && !customerLat && !customerLng && !polyline) {
+    const position = geoPointToLatLng({ lat: customerLat, lng: customerLng });
+    if (!placeId && !position && !polyline) {
         return;
     }
 
@@ -51,7 +53,7 @@ export const redirectDirectionLocation = async (placeId, customerLat, customerLn
 
     if (placeId) {
         destination = `place_id:${placeId}`;
-    } else if (customerLat && customerLng) {
+    } else if (position) {
         destination = `${customerLat},${customerLng}`;
     } else if (points.length > 0) {
         const lastPoint = points[points.length - 1];
@@ -93,7 +95,7 @@ export const redirectDirectionLocation = async (placeId, customerLat, customerLn
 }
 
 
-export const getLocation = () => {
+export const getLocation = (options = {}) => {
     return new Promise((resolve) => {
         if (!navigator.geolocation) {
             resolve({
@@ -136,8 +138,27 @@ export const getLocation = () => {
             {
                 enableHighAccuracy: false,
                 timeout: 20000,
-                maximumAge: 60000
+                maximumAge: 60000,
+                ...options
             }
         );
     });
 };
+
+export const getRequiredVisitLocation = async () => {
+    const { success, latitude, longitude, accuracy } = await getLocation({
+        enableHighAccuracy: true,
+        maximumAge: 0,
+    })
+    if (!success || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+        throw new Error('Location is required. Turn on location services, allow access, and try again.')
+    }
+
+    return {
+        location_access: true,
+        type: 'Point',
+        coordinates: [longitude, latitude],
+        coordinate_order: 'LNG_LAT',
+        accuracy,
+    }
+}

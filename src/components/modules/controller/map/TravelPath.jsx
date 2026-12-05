@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { useGoogleMap } from './MapContext';
-import { geoPointToLatLng } from '../../../../utils/map.utils';
+import { getMapPosition } from '../../../../utils/map.utils';
 
 export const TravelPath = ({ actualPath = [] }) => {
     const { map } = useGoogleMap();
@@ -21,7 +21,7 @@ export const TravelPath = ({ actualPath = [] }) => {
         }
 
         const pathCoords = actualPath
-            .map((pt) => geoPointToLatLng(pt?.location || pt))
+            .map(getMapPosition)
             .filter(Boolean);
 
         if (pathCoords.length < 2) return;

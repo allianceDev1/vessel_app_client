@@ -4,7 +4,7 @@ import { TbMapPin, TbRoute, TbClock, TbLoader2, TbLocationOff } from 'react-icon
 import Button from '../../../UI_Primitives/buttons/Button';
 import { getLocation, redirectDirectionLocation, redirectViewLocation } from '../../../../utils/services/location_services';
 import { ssTv2Axios } from '../../../../api/axios/axiosConfig';
-import { formatDistance, formatDuration } from '../../../../utils/map.utils';
+import { formatDistance, formatDuration, geoPointToLatLng } from '../../../../utils/map.utils';
 
 const TextAddress = ({
     address = null,
@@ -32,7 +32,7 @@ const TextAddress = ({
         const destLat = location?.lat;
         const destLng = location?.lng;
 
-        if (!destLat || !destLng) {
+        if (!geoPointToLatLng({ lat: destLat, lng: destLng })) {
             setFetchedRoute(null);
             setIsLoadingRoute(false);
             setRouteError('Customer location unavailable');
@@ -109,11 +109,11 @@ const TextAddress = ({
     const distance = formatDistance(activeRoute?.distance_meters ?? activeRoute?.distance ?? activeRoute?.distanceMeters);
     const duration = formatDuration(activeRoute?.duration_seconds ?? activeRoute?.duration ?? activeRoute?.durationSeconds);
 
-    const hasLocation = Boolean(location?.placeId || (location?.lat && location?.lng));
+    const hasLocation = Boolean(location?.placeId || geoPointToLatLng(location));
     const hasRoute = Boolean(activeRoute?.polyline);
 
     const handleViewLocation = () => {
-        redirectViewLocation(location.placeId, location.lat, location.lng, location.place, location.post);
+        redirectViewLocation(location.placeId, location.lat, location.lng);
     };
 
     const handleDirection = async () => {

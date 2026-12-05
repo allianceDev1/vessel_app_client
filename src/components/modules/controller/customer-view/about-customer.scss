@@ -30,7 +30,7 @@
 
                 .label {
                     font-size: 13px;
-                    color: var((--text-tertiary));
+                    color: var(--text-tertiary);
                 }
 
                 div {
@@ -72,16 +72,17 @@
             }
 
             .location {
+                color: inherit;
+                text-decoration: none;
                 cursor: pointer;
                 position: relative;
 
-                svg {
+                .map-icon {
                     position: absolute;
                     right: 15px;
                     top: 50%;
-                    font-size: 35px;
                     transform: translate(0, -50%);
-                    color: var(--color-primary);
+                    object-fit: contain;
                 }
             }
         }
