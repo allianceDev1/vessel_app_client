@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom'
 import { calculateBillsSummery } from '../../../../../utils/helpers/math-equations'
 import { convertIsoToAmPm, isoToDDMonYYYY } from '../../../../../utils/helpers/date-helpers'
 import { getPaymentDisplay } from '../../../../../utils/services/work_services'
+import { getRequiredVisitLocation } from '../../../../../utils/services/location_services'
 
 
 
@@ -50,8 +51,9 @@ const SubmitForm = ({ modalId, unenablePayment }) => {
         dispatch(audio.setUnlocked());
 
         try {
+            const location = await getRequiredVisitLocation()
             const grandTotal = calculateBillsSummery(review?.bills ?? [], review?.zero_fee_items ?? []);
-            const allPaymentMethods = payment?.payment_methods ?? []
+            const allPaymentMethods = [...(payment?.payment_methods ?? [])]
 
             if (payment?.compliment_amount > 0 && review?.is_ready_to_pay && grandTotal > 0) {
 
@@ -69,6 +71,7 @@ const SubmitForm = ({ modalId, unenablePayment }) => {
 
             // Setup Body
             const body = {
+                location,
                 grand_total: grandTotal || 0,
                 payment_methods: allPaymentMethods,
                 promise_amount: review?.is_ready_to_pay ? balance ?? 0 : 0,

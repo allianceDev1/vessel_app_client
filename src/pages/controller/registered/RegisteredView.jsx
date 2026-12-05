@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { doDialog, modal, page, toast } from '../../../redux/features/non_persisted/miniSystemSlice';
 import Button from '../../../components/UI_Primitives/buttons/Button';
 import RegistrationInfo from '../../../components/modules/controller/registered-service/RegistrationInfo';
+import VisitCancellation from '../../../components/modules/controller/registered-service/VisitCancellation';
 import { useNavigate, useParams } from 'react-router-dom';
 import { TbArrowUpRight, TbCalendarUp, TbCalendarX, TbChevronDown, TbExclamationCircle, TbHomeSearch, TbMessage2Plus, TbPencil, TbX } from 'react-icons/tb';
 import Dropdown from '../../../components/UI_Primitives/dropdown/Dropdown';
@@ -151,7 +152,7 @@ const RegisteredView = () => {
     }))
   }
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['registration_info_controller', reg_no],
     queryFn: async () => {
       const res = await api.ssCv2Axios.get(`/service-registration/registration/${reg_no}`)
@@ -160,7 +161,9 @@ const RegisteredView = () => {
 
       return { ...res, tat: { day: diff.days, hour: diff.hours, minute: diff.minutes } }
     },
-    staleTime: 10_000
+    staleTime: 10_000,
+    refetchOnWindowFocus: true,
+    meta: { persist: false },
   })
 
   useEffect(() => {
@@ -276,7 +279,15 @@ const RegisteredView = () => {
       <div className="content">
         <div className="section-one">
           <RegistrationInfo data={data} />
-          {/* <VisitInfo regNo={params?.reg_no} visitUuid={''} /> */}
+          {user?.allowed_origins?.some(origin => ['service_c_writer', 'service_c_admin'].includes(origin)) && (
+            <VisitCancellation
+              registrationId={reg_no}
+              registrationStatus={data?.status?.status}
+              visitId={data?.last_visit?.visit_id}
+              completedCancellation={data?.visit_cancellation}
+              refreshRegistration={refetch}
+            />
+          )}
         </div>
         {/* <div className="section-two">
           <RegistrationRoute regNo={params?.reg_no} />

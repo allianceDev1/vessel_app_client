@@ -14,7 +14,7 @@ import {
     formatSpeed,
     formatRelativeTime,
     isLocationStale,
-    geoPointToLatLng,
+    getMapPosition,
 } from '../../../../utils/map.utils';
 import {
     TbSearch,
@@ -67,9 +67,9 @@ export const MapSidebar = ({ technicians = [], travels = [] }) => {
         const id = travel.travelId || travel._id;
         dispatch(setSelectedTravel(id));
 
-        const origin = geoPointToLatLng(travel?.origin?.location);
-        const dest = geoPointToLatLng(travel?.destination?.location);
-        const lastLoc = geoPointToLatLng(travel?.lastLocation);
+        const origin = getMapPosition(travel?.origin);
+        const dest = getMapPosition(travel?.destination);
+        const lastLoc = getMapPosition({ map_position: travel?.map_position, location: travel?.lastLocation });
 
         const points = [origin, dest, lastLoc].filter(Boolean);
         if (points.length > 0) {
@@ -82,9 +82,7 @@ export const MapSidebar = ({ technicians = [], travels = [] }) => {
         const id = tech.technicianId || tech.sid || tech._id;
         dispatch(setSelectedTechnician(id));
 
-        const pos = geoPointToLatLng(tech.location) || (
-            tech.latitude && tech.longitude ? { lat: tech.latitude, lng: tech.longitude } : null
-        );
+        const pos = getMapPosition(tech);
 
         if (pos) {
             dispatch(requestFitBounds({ type: 'PAN_TO', payload: { ...pos, zoom: 16 } }));

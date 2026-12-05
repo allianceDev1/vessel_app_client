@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { useGoogleMap } from './MapContext';
-import { decodePolyline, geoPointToLatLng, createOriginIcon, createDestinationIcon } from '../../../../utils/map.utils';
+import { decodePolyline, getMapPosition, createOriginIcon, createDestinationIcon } from '../../../../utils/map.utils';
 
 export const TravelRoute = ({ travel }) => {
     const { map } = useGoogleMap();
@@ -50,7 +50,7 @@ export const TravelRoute = ({ travel }) => {
         }
 
         // 2. Origin marker (technician travel start)
-        const originPos = geoPointToLatLng(travel?.origin?.location);
+        const originPos = getMapPosition(travel?.origin);
         if (originPos) {
             originMarkerRef.current = new window.google.maps.Marker({
                 position: originPos,
@@ -62,7 +62,7 @@ export const TravelRoute = ({ travel }) => {
         }
 
         // 3. Destination marker (target customer location)
-        const destPos = geoPointToLatLng(travel?.destination?.location);
+        const destPos = getMapPosition(travel?.destination);
         if (destPos) {
             destMarkerRef.current = new window.google.maps.Marker({
                 position: destPos,

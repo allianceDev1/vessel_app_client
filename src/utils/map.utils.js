@@ -7,29 +7,30 @@
  * MongoDB GeoJSON: [longitude, latitude]
  * Google Maps: { lat: latitude, lng: longitude }
  */
-export const geoPointToLatLng = (geoPoint) => {
-    if (!geoPoint) return null;
+export const geoPointToLatLng = (point) => {
+    if (!point) return null;
+    const pair = Array.isArray(point) ? point : point.coordinates;
+    const [lat, lng] = Array.isArray(pair) && pair.length === 2
+        ? (point.coordinate_order === 'LAT_LNG' ? pair : [pair[1], pair[0]])
+        : [point.lat ?? point.latitude, point.lng ?? point.longitude];
+    const isNumeric = value => typeof value === 'number' || (typeof value === 'string' && value.trim() !== '');
+    if (!isNumeric(lat) || !isNumeric(lng)) return null;
+    const position = { lat: Number(lat), lng: Number(lng) };
+    return Math.abs(position.lat) <= 90 && Math.abs(position.lng) <= 180 ? position : null;
+};
 
-    if (Array.isArray(geoPoint)) {
-        return { lat: Number(geoPoint[1]), lng: Number(geoPoint[0]) };
-    }
+export const getMapPosition = record => {
+    if (record?.map_position === null) return null;
+    return geoPointToLatLng(record?.map_position ?? record?.location ?? record);
+};
 
-    if (geoPoint.coordinates && Array.isArray(geoPoint.coordinates)) {
-        return {
-            lat: Number(geoPoint.coordinates[1]),
-            lng: Number(geoPoint.coordinates[0]),
-        };
-    }
-
-    if (geoPoint.latitude !== undefined && geoPoint.longitude !== undefined) {
-        return { lat: Number(geoPoint.latitude), lng: Number(geoPoint.longitude) };
-    }
-
-    if (geoPoint.lat !== undefined && geoPoint.lng !== undefined) {
-        return { lat: Number(geoPoint.lat), lng: Number(geoPoint.lng) };
-    }
-
-    return null;
+export const getCustomerMapPosition = customer => {
+    const address = customer?.address;
+    if (address?.map_position !== undefined) return geoPointToLatLng(address.map_position);
+    if (customer?.map_position !== undefined) return geoPointToLatLng(customer.map_position);
+    const point = customer?.location ?? address?.location;
+    // Only the old bare-array response used latitude-first without an order tag.
+    return geoPointToLatLng(Array.isArray(point) ? { coordinates: point, coordinate_order: 'LAT_LNG' } : point);
 };
 
 /**
