@@ -27,6 +27,7 @@ export const useGoogleMapsLoader = () => {
                 setOptions({
                     key: apiKey,
                     v: 'weekly',
+                    ...(env.GOOGLE_MAPS_MAP_ID && { mapIds: [env.GOOGLE_MAPS_MAP_ID] }),
                 });
 
                 loadPromise = Promise.all([

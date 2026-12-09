@@ -10,6 +10,7 @@ $header-h: 58px;
 // ROOT LAYOUT
 // ══════════════════════════════════════════════════════════════════════════════
 .controller-layout {
+    --controller-header-height: #{$header-h};
     width: 100%;
     position: relative;
     min-height: 100vh;
@@ -358,7 +359,7 @@ $header-h: 58px;
             position: sticky;
             top: 0;
             z-index: 3;
-            height: $header-h;
+            height: var(--controller-header-height);
             flex-shrink: 0;
             display: flex;
             align-items: center;

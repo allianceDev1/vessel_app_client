@@ -4,35 +4,29 @@ import { useDispatch, useSelector } from 'react-redux';
 import { MapContext } from './MapContext';
 import { clearSelection, clearFitBoundsRequest } from '../../../../redux/features/mapSlice';
 
-// Clean, modern enterprise map styles
-const MAP_STYLES = [
-    {
-        featureType: 'poi',
-        elementType: 'labels',
-        stylers: [{ visibility: 'off' }],
-    },
-    {
-        featureType: 'transit',
-        elementType: 'labels.icon',
-        stylers: [{ visibility: 'off' }],
-    },
-    {
-        featureType: 'road',
-        elementType: 'geometry',
-        stylers: [{ lightness: 20 }],
-    },
-    {
-        featureType: 'water',
-        elementType: 'geometry',
-        stylers: [{ color: '#c9e2f5' }],
-    },
-];
+const indiaExtent = { south: 6.75, north: 37.1, west: 68.11, east: 97.42 };
+const overlayOnlyMapType = 'services-map-overlays-only';
+const mercatorY = lat => Math.asinh(Math.tan(lat * Math.PI / 180)) / (2 * Math.PI);
+
+function indiaMinimumZoom(width, height) {
+    const longitudeFraction = (indiaExtent.east - indiaExtent.west) / 360;
+    const latitudeFraction = mercatorY(indiaExtent.north) - mercatorY(indiaExtent.south);
+    const scale = Math.min(width / (256 * longitudeFraction), height / (256 * latitudeFraction));
+    return Math.max(0, Math.floor(Math.log2(scale)));
+}
 
 export const MapContainer = ({
     children,
     onMapReady,
     initialCenter = { lat: 10.0241, lng: 76.3210 }, // Default Edappally/Kochi operations center
     initialZoom = 12,
+    mapId,
+    colorScheme,
+    styles,
+    backgroundColor,
+    showBasemap = true,
+    densityInspection = false,
+    limitZoomToIndia = false,
 }) => {
     const mapRef = useRef(null);
     const [mapInstance, setMapInstance] = useState(null);
@@ -48,14 +42,15 @@ export const MapContainer = ({
             zoom: initialZoom,
             disableDefaultUI: true,
             gestureHandling: 'greedy',
-            styles: MAP_STYLES,
+            zoomControl: true,
+            fullscreenControl: true,
+            backgroundColor,
+            ...(limitZoomToIndia && { minZoom: indiaMinimumZoom(mapRef.current.clientWidth, mapRef.current.clientHeight) }),
+            ...(mapId ? {
+                mapId, colorScheme, heading: 0, tilt: 0,
+                headingInteractionEnabled: false, tiltInteractionEnabled: false,
+            } : { styles }),
             mapTypeId: window.google.maps.MapTypeId.ROADMAP,
-        });
-
-        // Clear selections when clicking anywhere on empty map
-        map.addListener('click', (e) => {
-            // Only clear if clicked on map canvas, not a marker/overlay
-            dispatch(clearSelection());
         });
 
         setMapInstance(map);
@@ -63,7 +58,41 @@ export const MapContainer = ({
         if (onMapReady) {
             onMapReady(map);
         }
-    }, [initialCenter, initialZoom, mapInstance, onMapReady, dispatch]);
+    }, [initialCenter, initialZoom, mapInstance, onMapReady, mapId, colorScheme, styles, backgroundColor, limitZoomToIndia]);
+
+    useEffect(() => {
+        if (!mapInstance) return;
+        const maps = window.google.maps;
+        if (showBasemap) {
+            if (mapInstance.getMapTypeId() === overlayOnlyMapType) mapInstance.setMapTypeId(maps.MapTypeId.ROADMAP);
+            return;
+        }
+        if (!mapInstance.mapTypes.get(overlayOnlyMapType)) {
+            mapInstance.mapTypes.set(overlayOnlyMapType, {
+                name: 'Overlays only',
+                tileSize: new maps.Size(256, 256),
+                maxZoom: 22,
+                getTile: (_coordinate, _zoom, ownerDocument) => ownerDocument.createElement('div')
+            });
+        }
+        mapInstance.setMapTypeId(overlayOnlyMapType);
+    }, [mapInstance, showBasemap]);
+
+    useEffect(() => {
+        if (!mapInstance || !limitZoomToIndia || typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(([entry]) => {
+            const { width, height } = entry.contentRect;
+            if (width && height) mapInstance.setOptions({ minZoom: indiaMinimumZoom(width, height) });
+        });
+        observer.observe(mapRef.current);
+        return () => observer.disconnect();
+    }, [mapInstance, limitZoomToIndia]);
+
+    useEffect(() => {
+        if (!mapInstance) return;
+        const listener = mapInstance.addListener('click', () => dispatch(clearSelection()));
+        return () => listener.remove();
+    }, [mapInstance, dispatch]);
 
     // Handle fit bounds requests from Redux actions
     useEffect(() => {
@@ -114,6 +143,8 @@ export const MapContainer = ({
                 <div
                     ref={mapRef}
                     className="google-map-canvas"
+                    tabIndex={densityInspection ? 0 : undefined}
+                    aria-label={densityInspection ? 'Map. Press Enter to check the customer count at the map center.' : undefined}
                     style={{ width: '100%', height: '100%' }}
                 />
                 {mapInstance && children}
