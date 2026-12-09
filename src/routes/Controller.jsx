@@ -78,7 +78,7 @@ const Controller = () => {
                     <Route path="/" element={<Navigate to="/controller/home" replace />} />
                     <Route path='/home' element={<PrivateRoute element={<Dashboard />} isAuthenticated={isAuthenticated} />} />
 
-                    {/* Live Map */}
+                    {/* Services Map */}
                     <Route path='/map' element={<PrivateRoute element={<ControllerMap />} isAuthenticated={isAuthenticated} />} />
 
                     {/* Area */}
