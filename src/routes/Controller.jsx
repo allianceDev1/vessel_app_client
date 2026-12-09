@@ -14,6 +14,7 @@ const AppConfig = React.lazy(() => import('../pages/controller/app-config/AppCon
 const ServicePackages = React.lazy(() => import('../pages/controller/service-packages/ServicePackages'))
 const ViewServicePackage = React.lazy(() => import('../pages/controller/view-service-package/ViewServicePackage'))
 const ViewArea = React.lazy(() => import('../pages/controller/view-area/ViewArea'))
+const ViewWorker = React.lazy(() => import('../pages/controller/view-worker/ViewWorker'))
 const Customers = React.lazy(() => import('../pages/controller/customers/Customers'))
 const CustomerMiniReport = React.lazy(() => import('../components/charts/customer-mini-report/CustomerMiniReport'))
 const SearchCustomer = React.lazy(() => import('../components/modules/controller/search-customer/SearchCustomer'))
@@ -82,6 +83,7 @@ const Controller = () => {
 
                     {/* Area */}
                     <Route path='/area-list' element={<PrivateRoute element={<AreaList />} isAuthenticated={isAuthenticated} />} />
+                    <Route path='/area-list/worker/:worker_uuid' element={<PrivateRoute element={<ViewWorker />} isAuthenticated={isAuthenticated} />} />
                     <Route path='/area-list/:city_id' element={<PrivateRoute element={<ViewArea />} isAuthenticated={isAuthenticated} />} />
 
 
