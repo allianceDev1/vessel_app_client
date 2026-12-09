@@ -14,6 +14,7 @@ import UpdateAreaTech from '../../../components/forms/controller/update-area-tec
 import { isoToDDMonYYYY } from '../../../utils/helpers/date-helpers';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { textSortFormate } from '../../../utils/helpers/text-formatting';
+import { refreshAreaAccess } from '../../../utils/services/area_service';
 
 const ViewArea = () => {
     const dispatch = useDispatch();
@@ -93,6 +94,7 @@ const ViewArea = () => {
                             }
                         );
 
+                        await refreshAreaAccess(queryClient, worker_uuid, city_id)
                     } catch (error) {
                         dispatch(toast.push({
                             type: 'danger',
@@ -161,8 +163,7 @@ const ViewArea = () => {
                     {/* <Button label={'Report'} icon={<TbReport />} size='small' outlined rounded style={{ width: '100px' }} /> */}
                     {user?.allowed_origins?.some(origin => ['service_c_writer', 'service_c_admin']?.includes(origin))
                         && <Button label={'Worker'} icon={<TbPlus />} size='small' rounded severity={'primary'} style={{ width: '100px' }}
-                            onClick={() => openCreateModal('Add new city worker', <AddAreaTech cityId={data?.city_id}
-                                activeWorkers={data?.service_technicians} />)} />}
+                            onClick={() => openCreateModal('Add new city worker', <AddAreaTech cityId={data?.city_id} />)} />}
                 </div>
             </div>
             <div className="contents">
@@ -171,7 +172,7 @@ const ViewArea = () => {
                         <h4>Post offices</h4>
                         {data?.post_offices?.length
                             ? <>
-                                {data?.post_offices?.sort((a, b) => a.localeCompare(b))?.map((post, index) => {
+                                {[...data.post_offices].sort((a, b) => a.localeCompare(b)).map((post, index) => {
                                     return <div className="item" key={post}>
                                         <p>{index + 1}. {post}</p>
                                     </div>
@@ -186,7 +187,7 @@ const ViewArea = () => {
                         <h4>Pin codes</h4>
                         {data?.pin_codes?.length
                             ? <>
-                                {data?.pin_codes?.sort((a, b) => a.localeCompare(b))?.map((pin, index) => {
+                                {[...data.pin_codes].sort((a, b) => a.localeCompare(b)).map((pin, index) => {
                                     return <div className="item" key={pin}>
                                         <p>{index + 1}. {pin}</p>
                                     </div>
@@ -209,7 +210,7 @@ const ViewArea = () => {
                                     <p>Products</p>
                                     <p></p>
                                 </div>
-                                {data?.service_technicians?.sort((a, b) => a.full_name?.localeCompare(b?.full_name))?.map((worker, index) => {
+                                {[...data.service_technicians].sort((a, b) => a.full_name?.localeCompare(b?.full_name)).map((worker) => {
                                     return <div className="item" key={worker?.worker_uuid}>
                                         <p>{worker?.full_name}</p>
                                         <p>{worker?.from_date ? isoToDDMonYYYY(new Date(worker?.from_date)) : 'Nil'}</p>

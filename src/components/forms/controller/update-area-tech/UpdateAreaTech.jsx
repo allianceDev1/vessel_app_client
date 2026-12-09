@@ -1,20 +1,22 @@
 import React, { useState } from 'react'
 import InputText from '../../../UI_Primitives/inputs/InputText'
 import Button from '../../../UI_Primitives/buttons/Button'
-import { isoToYYYYMMDD } from '../../../../utils/helpers/date-helpers'
 import { api } from '../../../../api'
 import { useDispatch } from 'react-redux'
 import { modal, toast } from '../../../../redux/features/non_persisted/miniSystemSlice'
 import MultiSelectInput from '../../../UI_Primitives/inputs/MultiSelect'
 import { parentProductTypes } from '../../../../assets/javascript/pre_data/product'
 import { toStandardText } from '../../../../utils/helpers/text-formatting'
+import { useQueryClient } from '@tanstack/react-query'
+import { formatAreaAccessDate, refreshAreaAccess } from '../../../../utils/services/area_service'
 
 const UpdateAreaTech = ({ data, submitAction }) => {
     const dispatch = useDispatch();
+    const queryClient = useQueryClient()
     const [loading, setLoading] = useState("")
     const [form, setForm] = useState({
-        from_date: data?.from_date ? isoToYYYYMMDD(new Date(data?.from_date)) : null,
-        to_date: data?.to_date ? isoToYYYYMMDD(new Date(data?.to_date)) : null,
+        from_date: formatAreaAccessDate(data?.from_date, 'YYYY-MM-DD'),
+        to_date: formatAreaAccessDate(data?.to_date, 'YYYY-MM-DD'),
         product_types: data?.product_types || []
     })
 
@@ -29,7 +31,7 @@ const UpdateAreaTech = ({ data, submitAction }) => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (!form?.product_types?.length) {
+        if (loading || !form?.product_types?.length) {
             return;
         }
 
@@ -43,7 +45,8 @@ const UpdateAreaTech = ({ data, submitAction }) => {
                 product_types: form?.product_types || []
             })
 
-            submitAction(form, data);
+            submitAction?.(form, data);
+            await refreshAreaAccess(queryClient, data.worker_uuid, data.city_id)
 
             dispatch(modal.pull.all())
 
@@ -72,7 +75,8 @@ const UpdateAreaTech = ({ data, submitAction }) => {
                     required max={form?.to_date || ''} />
                 <InputText label={'To date'} type='date' name={'to_date'} value={form?.to_date} onChange={handleChange} required
                     min={form?.from_date || ''} />
-                <Button style={{ marginTop: '10px' }} label={'Update'} severity={'primary'} rounded spinIcon={loading === 'update' ? true : false} />
+                <Button style={{ marginTop: '10px' }} label='Update' type='submit' severity='primary' rounded
+                    spinIcon={loading === 'update'} disabled={loading === 'update'} />
             </form>
         </div>
     )

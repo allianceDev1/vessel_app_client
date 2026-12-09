@@ -1,5 +1,5 @@
 export const ui_version = 'v2.5.0'
-export const app_version = 'v2.2.5'
+export const app_version = 'v2.3.0'
 
 
 export const parent_product_types = ["WATER_PURIFIER", "VESSEL_FILTER"]
