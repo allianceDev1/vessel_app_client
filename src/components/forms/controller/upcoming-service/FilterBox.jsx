@@ -23,6 +23,7 @@ const FilterBox = () => {
     service_type: searchParams.get('service_type') || '',
     package_id: searchParams.get('package_id') || '',
     city_id: searchParams.get('city_id') || '',
+    worker_name: searchParams.get('worker_name') || '',
     service_index: searchParams.get('service_index') || '',
     from_date: searchParams.get('from_date') || moment().startOf('month').format('YYYY-MM-DD'),
     end_date: searchParams.get('end_date') || moment().endOf('month').format('YYYY-MM-DD'),
@@ -61,6 +62,17 @@ const FilterBox = () => {
     staleTime: 30 * 60_000
   })
 
+  const { data: workerList, isLoading: workerLoading, error: workerError } = useQuery({
+    queryKey: ['workers_list', 'name_only'],
+    queryFn: () => api.ttPv2Axios('/worker/account/list?nameOnly=Yes'),
+    staleTime: 10 * 60_000
+  })
+
+  const workerNames = [...new Set([
+    ...(workerList || []).map(worker => worker.full_name?.trim()),
+    form.worker_name
+  ].filter(Boolean))]
+
   const handleChange = (e) => {
     if (e.target.name === 'product_type') {
       setForm({
@@ -83,9 +95,11 @@ const FilterBox = () => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.set('fl', 'Yes');
+      next.delete('upcoming_service_page');
       form.from_date ? next.set('from_date', form.from_date) : next.delete('from_date')
       form.end_date ? next.set('end_date', form.end_date) : next.delete('end_date')
       form.city_id ? next.set('city_id', form.city_id) : next.delete('city_id')
+      form.worker_name ? next.set('worker_name', form.worker_name) : next.delete('worker_name')
       form.product_type ? next.set('product_type', form.product_type) : next.delete('product_type')
       form.package_id ? next.set('package_id', form.package_id) : next.delete('package_id')
       form.service_type ? next.set('service_type', form.service_type) : next.delete('service_type')
@@ -104,6 +118,8 @@ const FilterBox = () => {
       next.delete('from_date');
       next.delete('end_date');
       next.delete('city_id');
+      next.delete('worker_name');
+      next.delete('upcoming_service_page');
       next.delete('product_type');
       next.delete('package_id');
       next.delete('service_type');
@@ -133,6 +149,11 @@ const FilterBox = () => {
 
           <Select label={'City'} name={'city_id'} options={[{ label: '', value: '' }, ...(cityList || [])?.map((city) => ({ label: city.city_name, value: city.city_id }))]}
             value={form.city_id} onChange={handleChange} />
+
+          <Select label='Worker' id='upcoming-worker' name='worker_name'
+            options={[{ label: '', value: '' }, ...workerNames.map(name => ({ label: name, value: name }))]}
+            value={form.worker_name} onChange={handleChange} disabled={workerLoading}
+            helperText={workerError ? 'Could not load workers.' : undefined} />
 
           <Select label={'Product type'} name={'product_type'} options={[{ label: '', value: '' }, ...productTypes?.map(i => ({ label: toStandardText(i), value: i }))]} value={form.product_type} onChange={handleChange} />
 
