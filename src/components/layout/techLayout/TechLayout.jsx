@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import './techLayout.scss';
 import BrandLogo from '../../../assets/images/icons/alliance-logo.png';
 import env from '../../../config/env';
-import Cookies from 'js-cookie';
+import { setThemeCookie } from '../../../utils/helpers/theme-cookie'
 import { RxDashboard } from "react-icons/rx";
 import { useLocation, useNavigate } from 'react-router-dom';
 import { TbCalendarWeek, TbDropletCheck, TbDropletHalf2, TbHome } from 'react-icons/tb';
@@ -26,13 +26,7 @@ const TechLayout = ({ children }) => {
     const handleThemeToggle = () => {
         const cycle = { 'os-default': 'dark', 'dark': 'light', 'light': 'os-default' }
         const next = cycle[theme] ?? 'os-default'
-        Cookies.set('color_mode', next, {
-            expires: 365,
-            secure: true,
-            sameSite: 'None',
-            domain: '.alliancewatersolutions.com',
-            path: '/',
-        });
+        setThemeCookie(next)
         dispatch(changeThemeColor(next))
     }
 

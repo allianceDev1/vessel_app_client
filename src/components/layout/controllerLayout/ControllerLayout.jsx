@@ -22,7 +22,7 @@ import {
 } from '@tabler/icons-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import Cookies from 'js-cookie';
+import { setThemeCookie } from '../../../utils/helpers/theme-cookie'
 import { getUserProfileImagePath } from '../../../utils/helpers/image-helpers';
 import { changeThemeColor } from '../../../redux/features/persisted/systemSlice';
 import env from '../../../config/env';
@@ -77,13 +77,7 @@ const ControllerLayout = ({ children }) => {
     const handleThemeToggle = () => {
         const cycle = { 'os-default': 'dark', 'dark': 'light', 'light': 'os-default' }
         const next = cycle[theme] ?? 'os-default'
-        Cookies.set('color_mode', next, {
-            expires: 365,
-            secure: true,
-            sameSite: 'None',
-            domain: '.alliancewatersolutions.com',
-            path: '/',
-        });
+        setThemeCookie(next)
         dispatch(changeThemeColor(next))
     }
 

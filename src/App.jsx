@@ -3,13 +3,12 @@ import { Routes, Route } from 'react-router-dom'
 import { useDispatch } from 'react-redux';
 import { changeThemeColor, connection } from './redux/features/persisted/systemSlice'
 import AppRoutes from './routes/AppRoutes';
-import Cookies from 'js-cookie'
+import { getThemeCookie } from './utils/helpers/theme-cookie'
 import PublicRoutes from './routes/PublicRoutes';
 
 
 function App() {
   const dispatch = useDispatch()
-  const colorMode = Cookies.get('color_mode')
 
 
   // Theme and Network
@@ -36,7 +35,7 @@ function App() {
 
   useEffect(() => {
     // setup theme
-    dispatch(changeThemeColor(colorMode))
+    dispatch(changeThemeColor(getThemeCookie()))
     // eslint-disable-next-line
   }, [])
 

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import Cookies from 'js-cookie'
+import { setThemeCookie } from '../../../utils/helpers/theme-cookie'
 import { useDispatch, useSelector } from 'react-redux'
 import { TbArrowRight, TbDatabaseOff, TbDeviceDesktop, TbFileText, TbLogout, TbMoon, TbSun, TbTrash } from 'react-icons/tb'
 import './settings.scss'
@@ -50,13 +50,7 @@ const Settings = () => {
     // Click cycles: os-default → dark → light → os-default (same as navbar toggle)
     const handleTheme = () => {
         const next = THEME_CYCLE[theme] ?? 'os-default'
-        Cookies.set('color_mode', next, {
-            expires: 365,
-            secure: true,
-            sameSite: 'None',
-            domain: '.alliancewatersolutions.com',
-            path: '/',
-        });
+        setThemeCookie(next)
         dispatch(changeThemeColor(next))
     }
 
