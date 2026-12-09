@@ -17,6 +17,7 @@ const UpcomingServiceTable = () => {
     const dispatch = useDispatch();
     const [searchParams] = useSearchParams();
     const listType = searchParams.get('view_type') || 'product';
+    const workerName = searchParams.get('worker_name');
     const [columnVisibility, setColumnVisibility] = useState({})
     const { user } = useSelector((state) => state.user)
 
@@ -133,7 +134,7 @@ const UpcomingServiceTable = () => {
 
         return { data: transformed, total: res.total }
         // eslint-disable-next-line
-    }, [navigate, searchParams.get('view_type'), searchParams.get('product_type'), searchParams.get('service_type'), searchParams.get('package_id'), searchParams.get('city_id'), searchParams.get('service_index'), searchParams.get('from_date'), searchParams.get('end_date')])
+    }, [navigate, listType, workerName, searchParams.get('product_type'), searchParams.get('service_type'), searchParams.get('package_id'), searchParams.get('city_id'), searchParams.get('service_index'), searchParams.get('from_date'), searchParams.get('end_date')])
 
     const tableColumns = useMemo(() => {
 
@@ -263,7 +264,7 @@ const UpcomingServiceTable = () => {
                 columns={tableColumns}
                 fetchFn={fetchServiceData}
                 columnVisible={columnVisibility}
-                queryKey={['upcoming_service_table_list', listType, searchParams.get('product_type'),
+                queryKey={['upcoming_service_table_list', listType, workerName, searchParams.get('product_type'),
                     searchParams.get('service_type'), searchParams.get('package_id'), searchParams.get('city_id'),
                     searchParams.get('service_index'), searchParams.get('from_date'), searchParams.get('end_date')]}
                 tableKey="upcoming_service"

@@ -1,39 +1,32 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo } from 'react'
 import './area-list.scss'
-import { useDispatch, useSelector } from 'react-redux';
-import { doDialog, modal, page, toast } from '../../../redux/features/non_persisted/miniSystemSlice'
+import { useDispatch } from 'react-redux';
+import { page } from '../../../redux/features/non_persisted/miniSystemSlice'
 import { IoIosArrowDown } from 'react-icons/io';
-import { TbCircleX, TbPencil, TbTrash } from 'react-icons/tb';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { TbCircleX } from 'react-icons/tb';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../../../api';
 import Table from '../../../components/UI_Primitives/table/Table'
-import Button from '../../../components/UI_Primitives/buttons/Button'
 import Dropdown from '../../../components/UI_Primitives/dropdown/Dropdown'
 import SkeletonGrid from '../../../components/UI_Primitives/skeleton/SkeletonGrid';
 import ErrorState from '../../../components/UI_Primitives/ui-states/ErrorState';
-import UpdateAreaTech from '../../../components/forms/controller/update-area-tech/UpdateAreaTech';
-import { isoToDDMonYYYY } from '../../../utils/helpers/date-helpers';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { textSortFormate } from '../../../utils/helpers/text-formatting';
+import { useQuery } from '@tanstack/react-query';
+
+const getSortField = (id) => ({
+    'City name': 'city_name',
+    'State name': 'state_name',
+    'Worker name': 'worker_name',
+    'City access count': 'city_count',
+    'Post office': 'post_office',
+    'Pin code': 'pin_code'
+})[id] || id
 
 
 const AreaList = () => {
     const dispatch = useDispatch();
-    const navigate = useNavigate();
-    const { user } = useSelector((state) => state.user)
     const [searchParams, setSearchParams] = useSearchParams();
-    const [deletingKey, setDeletingKey] = useState(null);
-    const queryClient = useQueryClient()
 
     const viewType = searchParams.get('view_type') || 'cityBase'
-
-    const getSortField = (id) => ({
-        'City name': 'city_name',
-        'State name': 'state_name',
-        'Worker name': 'worker_name',
-        'Post office': 'post_office',
-        'Pin code': 'pin_code'
-    })[id] || id
 
     useEffect(() => {
         dispatch(page.config({ title: 'Area List', note: "View all cities and related information." }))
@@ -90,7 +83,8 @@ const AreaList = () => {
             sort_dir: sortDir,
             ...(search ? { search } : {})
         })
-        const res = await api.ssCv2Axios.get(`/branch-area/cities/${viewType}?${params}`)
+        const endpoint = viewType === 'techBase' ? 'workers' : `cities/${viewType}`
+        const res = await api.ssCv2Axios.get(`/branch-area/${endpoint}?${params}`)
 
         // Transform raw API rows into table row shape here
         const transformed = res.data.map((item, index) => {
@@ -115,14 +109,9 @@ const AreaList = () => {
                     return {
                         Index: globalIndex,
                         'Worker name': item.worker_name,
-                        worker_uuid: item.worker_uuid,
-                        'City name': item.city_name,
-                        city_id: item.city_id,
-                        'From date': item.from_date ? isoToDDMonYYYY(new Date(item.from_date)) : '',
-                        'To date': item.to_date ? isoToDDMonYYYY(new Date(item.to_date)) : '',
-                        'Products': (item?.product_types || [])?.map(i => textSortFormate(i))?.join(', '),
-                        _rowClassName: item.is_deleted ? 'danger-row' : '',
-                        product_types: item?.product_types
+                        'City access count': item.city_count,
+                        _rowStyle: { cursor: 'pointer' },
+                        _rowNavigateUrl: `/controller/area-list/worker/${encodeURIComponent(item.worker_uuid)}`
                     }
 
                 case 'postBase':
@@ -147,58 +136,9 @@ const AreaList = () => {
         })
 
         return { data: transformed, total: res.total }
-        // eslint-disable-next-line
-    }, [viewType, navigate])
+    }, [viewType])
 
 
-    // ── 4. Edit modal ─────────────────────────────────────────────────────────
-    const openEditModal = (workerData) => {
-        dispatch(modal.push({
-            title: "Update Area Technician",
-            body: <UpdateAreaTech
-                data={{
-                    city_id: workerData?.city_id,
-                    worker_uuid: workerData?.worker_uuid,
-                    city_name: workerData?.['City name'],
-                    worker_name: workerData?.['Worker name'],
-                    from_date: workerData?.['From date'],
-                    to_date: workerData?.['To date'],
-                    product_types: workerData?.product_types
-                }}
-                submitAction={() => {
-                    queryClient.invalidateQueries({ queryKey: ['area-data', viewType] })
-                }} />
-        }))
-    }
-    // ── 5. Delete technician ──────────────────────────────────────────────────
-    const handleDeleteTech = (arr, clearSelection = () => { }) => {
-        if (!arr.length) return;
-
-        dispatch(doDialog.confirm({
-            message: 'Do you want to delete these technicians?',
-            accept: {
-                onClick: async () => {
-                    try {
-                        const key = `${arr[0].worker_uuid}-${arr[0].city_id}`;
-                        setDeletingKey(key);
-                        await api.ssCv2Axios.delete(`/branch-area/cities/technicians`, { data: { workers: arr } })
-                        queryClient.invalidateQueries({ queryKey: ['area-data', viewType] })
-                        clearSelection()
-                    } catch (error) {
-                        dispatch(toast.push({
-                            type: 'danger',
-                            head: 'Deletion failed',
-                            message: error.message
-                        }))
-                    } finally {
-                        setDeletingKey(null);
-                    }
-                }
-            }
-        }))
-    }
-
-    // ── 6. Columns per view type ──────────────────────────────────────────────
     const tableColumns = useMemo(() => {
         switch (viewType) {
             case 'cityBase':
@@ -211,45 +151,12 @@ const AreaList = () => {
                     { header: 'Tech count.', accessorKey: 'Tech count', enableSorting: false, meta: { style: { textAlign: 'center' } } },
                 ]
 
-            case 'techBase': {
-                const cols = [
+            case 'techBase':
+                return [
                     { header: 'Index', accessorKey: 'Index', enableHiding: false, enableSorting: false },
                     { header: 'Worker name', accessorKey: 'Worker name', enableHiding: false },
-                    { header: 'City name', accessorKey: 'City name' },
-                    { header: 'From date', accessorKey: 'From date', enableSorting: false },
-                    { header: 'To date', accessorKey: 'To date', enableSorting: false },
-                    { header: 'Products', accessorKey: 'Products', enableSorting: false },
+                    { header: 'City access count', accessorKey: 'City access count', meta: { style: { textAlign: 'center' } } },
                 ]
-
-                if (user?.allowed_origins?.some(origin => ['service_c_writer', 'service_c_admin']?.includes(origin))) {
-                    cols.push({
-                        header: 'Actions',
-                        enableSorting: false,
-                        enableColumnFilter: false,
-                        cell: ({ row }) => {
-                            const rowKey = `${row.original.worker_uuid}-${row.original.city_id}`;
-
-                            return (
-                                <div className="action-buttons" style={{ display: 'flex', justifyContent: 'center', gap: '3px' }}>
-                                    <Button rounded title={'Edit'}
-                                        icon={<TbPencil />} size='small' outlined severity={'secondary'}
-                                        onClick={() => openEditModal(row.original)}
-                                    />
-                                    <Button rounded severity={'danger'} title={'Delete'}
-                                        icon={<TbTrash />} size='small' outlined
-                                        spinIcon={deletingKey === rowKey}
-                                        disabled={deletingKey === rowKey}
-                                        onClick={() => handleDeleteTech([
-                                            { worker_uuid: row.original.worker_uuid, city_id: row.original.city_id }
-                                        ])}
-                                    />
-                                </div>
-                            )
-                        },
-                    })
-                }
-                return cols
-            }
 
             case 'postBase':
                 return [
@@ -268,7 +175,7 @@ const AreaList = () => {
             default:
                 return []
         }
-    }, [viewType, user?.allowed_origins, deletingKey])  // eslint-disable-line react-hooks/exhaustive-deps
+    }, [viewType])
 
 
     // Data
@@ -308,17 +215,9 @@ const AreaList = () => {
                     key={viewType}
                     columns={tableColumns}
                     fetchFn={fetchAreaData}
-                    queryKey={['area-data', viewType]}
+                    queryKey={['area-data', viewType === 'techBase' ? 'workers' : viewType]}
                     tableKey="area"
                     data={[]}
-                    bulkActions={(selectedRows, clearSelection) => (
-                        <Button icon={<TbTrash />} label={'Delete'} text
-                            onClick={() => handleDeleteTech(
-                                selectedRows?.map(row => ({ worker_uuid: row?.worker_uuid, city_id: row?.city_id })),
-                                clearSelection
-                            )}
-                        />
-                    )}
                     topComponents={
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                             {/* <Button label={'Excel'} icon={<TbDownload />} outlined size='small' rounded style={{ width: '100px' }} /> */}
