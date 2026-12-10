@@ -215,7 +215,8 @@ describe('Services Map styling', () => {
         press('R', screen.getByLabelText('Customer ID'));
         expect(screen.queryByRole('complementary', { name: 'Routes' })).toBeNull();
         press('R');
-        expect(screen.getByText('Routes are under development.')).toBeTruthy();
+        expect(screen.getByRole('complementary', { name: 'Routes' })).toBeTruthy();
+        expect(screen.queryByText('Routes are under development.')).toBeNull();
         press('M');
         const shortcuts = within(screen.getByRole('region', { name: 'Keyboard shortcuts' }));
         expect(shortcuts.getAllByRole('definition').map(row => row.textContent)).toEqual(['Shift+F', 'Shift+S', 'Shift+R', 'Shift+M', 'Shift+X']);
@@ -374,19 +375,23 @@ describe('Services Map styling', () => {
         maps.Point = class Point {};
         maps.SymbolPath = { CIRCLE: 'circle', FORWARD_CLOSED_ARROW: 'arrow' };
         maps.LatLngBounds = jest.fn(() => ({ extend: jest.fn(), isEmpty: () => true }));
+        maps.geometry = { encoding: { decodePath: jest.fn(code => code.split(',').map(value => ({ lat: () => Number(value), lng: () => 76.2 }))) } };
         const points = [10.1, 10.2, 10.3, 10.4].map(latitude => ({ latitude, longitude: 76.2 }));
-        const customer = { id: 'C1', name: 'Customer One', home: { latitude: 10.8, longitude: 76.4 } };
-        const makeTrip = (id, start, end) => ({ id, start, end, path: [start, end], customer, distanceMeters: 1400, durationSeconds: 65 });
-        const trips = [makeTrip('1', points[0], points[1]), makeTrip('2', points[2], points[3])];
-        render(<ServicesMapLayers map={{}} areas={[]} routes={[{ technicianName: 'Worker', trips }]}
+        const customer = { id: 'C1', name: 'Customer One', place: 'Edappally', home: { latitude: 10.8, longitude: 76.4 } };
+        const makeTrip = (id, start, end, extra) => ({ id, start, end, polyline: start.latitude + ',' + end.latitude, customer, distanceMeters: 1400,
+            durationSeconds: 65, startedAt: '2026-12-10T04:45:00Z', endedAt: '2026-12-10T04:46:05Z', ...extra });
+        const trips = [makeTrip('1', points[0], points[1]), makeTrip('2', points[2], points[3], { stopped: true })];
+        render(<ServicesMapLayers map={{}} areas={[]} routes={[{ technicianId: 't1', date: '2026-12-10', technicianName: 'Worker', trips }]}
             palette={{ routes: ['#135'], label: '#123', travelStart: '#173', travelEnd: '#922', markerOutline: '#fff' }} />);
         expect(maps.Polyline.mock.calls.map(([options]) => options.path.map(point => point.lat))).toEqual([[10.1, 10.2], [10.3, 10.4]]);
         expect(maps.Marker.mock.calls.map(([options]) => options.label.text)).toEqual([
-            'Travel 1 start', 'Travel 1 stop', 'Travel 2 start', 'Travel 2 stop', '2'
+            'Travel 1 start', 'Travel 1 end', 'Travel 2 start', 'Travel 2 stopped', '2'
         ]);
         expect(maps.Marker.mock.lastCall[0].position).toEqual({ lat: 10.8, lng: 76.4 });
         lineEvents[0].mouseover({ latLng: points[0] });
-        expect(info.setContent.mock.lastCall[0].textContent).toContain('WorkerDistance: 1.4 kmTravel time: 1 min 5 secCustomer ID: C1Customer name: Customer One');
+        expect(info.setContent.mock.lastCall[0].textContent).toContain('WorkerDate: 2026-12-10Total time: 1 min 5 secRunning time: 10:15 AM – 10:16 AMDistance: 1.4 kmCustomer ID: C1Customer name: Customer OnePlace: Edappally');
+        lineEvents[1].mouseover({ latLng: points[2] });
+        expect(info.setContent.mock.lastCall[0].textContent).toContain('Status: Travel stopped');
         expect(info.open).toHaveBeenCalled();
     });
 
