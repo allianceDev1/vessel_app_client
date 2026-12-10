@@ -34,6 +34,8 @@ const WpEvaluation = ({ pageKey }) => {
         const hasUvOnly = hasUV && !hasAlkaline && !hasRo
 
         return { hasUV, hasAlkaline, hasRo, hasUvOnly }
+
+        // eslint-disable-next-line
     }, [formResources])
 
     const updateDirectInputs = (e) => {
@@ -201,7 +203,7 @@ const WpEvaluation = ({ pageKey }) => {
             </div>
 
             <form onSubmit={handleSubmit}>
-                
+
                 {!productInfo?.hasUvOnly && <div className="form-section">
                     <h3 className='subtitle'>Pump & FR</h3>
                     <div className="box-col2" >

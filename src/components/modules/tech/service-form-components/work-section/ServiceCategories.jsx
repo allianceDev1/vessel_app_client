@@ -32,7 +32,7 @@ const ServiceCategories = () => {
         const stretcher = setupAvailableServiceCategories(categories, serviceEligibility)
 
         return stretcher;
-
+        // eslint-disable-next-line
     }, [formResources, serviceForm?.service_products, serviceFormSettings?.service_categories])
 
 
@@ -57,7 +57,7 @@ const ServiceCategories = () => {
             product?.product?.wr_expire_date &&
             normalizeDate(new Date()) <= normalizeDate(new Date(product?.product?.wr_expire_date))
         )
-       
+
         const updateData = {
             service_category: category,
             service_data: {

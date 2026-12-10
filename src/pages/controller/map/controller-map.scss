@@ -10,6 +10,17 @@
     color: var(--text-primary);
 }
 
+.services-map-page--fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+}
+
 .services-map-sidebar {
     display: flex;
     flex-direction: column;
@@ -134,6 +145,17 @@
 .services-map-customer-popup { display: grid; gap: 5px; padding: 0 10px 10px 0; color: var(--text-primary); font-size: 13px; }
 .services-map-customer-popup > div { display: flex; align-items: center; gap: 4px; }
 .services-map-customer-popup strong { margin-right: auto; }
+.services-map-customer-identity {
+    display: grid;
+    gap: 2px;
+    margin-right: auto;
+    padding: 5px 8px;
+    border-radius: 5px;
+    background: var(--color-primary-bg);
+    color: var(--color-primary-text);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
 .services-map-page .services-map-customer-popup button, .services-map-customer-popup a {
     display: inline-grid;
     min-width: 28px;

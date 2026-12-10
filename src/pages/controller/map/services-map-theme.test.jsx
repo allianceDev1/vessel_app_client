@@ -1,8 +1,11 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { MapContainer } from '../../../components/modules/controller/map/MapContainer';
+import ControllerMap from './ControllerMap';
 import { ServicesMapLayers } from './ServicesMapLayers';
 import { useDensityInspection } from './useDensityInspection';
+import { useServicesMapSettings } from './useServicesMapSettings';
 import { useServicesMapTheme } from './useServicesMapTheme';
 
 jest.mock('react-redux', () => ({
@@ -12,6 +15,13 @@ jest.mock('react-redux', () => ({
 jest.mock('react-router-dom', () => ({
     Link: ({ to, children, ...props }) => <a href={to} {...props}>{children}</a>
 }), { virtual: true });
+jest.mock('../../../api', () => ({
+    api: { ssCv2Axios: {
+        get: async path => path === '/map/areas' ? { areas: [] } : [],
+        post: async () => ({ view: 'city', cities: [] })
+    } }
+}));
+jest.mock('../../../hooks/useGoogleMapsLoader', () => ({ useGoogleMapsLoader: () => ({ isLoaded: false }) }));
 
 describe('Services Map styling', () => {
     let mode;
@@ -36,13 +46,67 @@ describe('Services Map styling', () => {
         delete window.google;
         window.matchMedia = originalMatchMedia;
         document.documentElement.removeAttribute('style');
+        window.localStorage.removeItem('vessel.services-map.settings');
     });
 
     it('passes the JavaScript Map ID and active scheme without inline styles', () => {
         render(<MapContainer mapId="custom-map" colorScheme="DARK" styles={[]} />);
         const [, options] = window.google.maps.Map.mock.calls[0];
-        expect(options).toMatchObject({ mapId: 'custom-map', colorScheme: 'DARK', gestureHandling: 'greedy', zoomControl: true });
+        expect(options).toMatchObject({ mapId: 'custom-map', colorScheme: 'DARK', gestureHandling: 'greedy', zoomControl: true, fullscreenControl: true });
         expect(options).not.toHaveProperty('styles');
+    });
+
+    it('can disable Google fullscreen when the page provides its own control', () => {
+        render(<MapContainer fullscreenControl={false} />);
+        expect(window.google.maps.Map.mock.calls[0][1].fullscreenControl).toBe(false);
+    });
+
+    it('includes the map and interactive toolbar in native fullscreen', () => {
+        const client = new QueryClient();
+        const { container, unmount } = render(<QueryClientProvider client={client}><ControllerMap /></QueryClientProvider>);
+        const page = container.querySelector('.services-map-page');
+        let fullscreenElement = null;
+        const changeFullscreen = element => {
+            fullscreenElement = element;
+            document.dispatchEvent(new Event('fullscreenchange'));
+        };
+        Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreenElement });
+        page.requestFullscreen = jest.fn(async () => changeFullscreen(page));
+        document.exitFullscreen = jest.fn(async () => changeFullscreen(null));
+
+        try {
+            fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }));
+            expect(document.fullscreenElement).toBe(page);
+            expect(page.contains(screen.getByRole('region', { name: 'Services map' }))).toBe(true);
+            for (const name of ['Filters', 'Search', 'Routes', 'Map settings']) {
+                const button = screen.getByRole('button', { name });
+                expect(page.contains(button)).toBe(true);
+                fireEvent.click(button);
+                expect(page.contains(screen.getByRole('complementary', { name }))).toBe(true);
+            }
+            fireEvent.click(screen.getByRole('button', { name: 'Exit fullscreen' }));
+            expect(document.fullscreenElement).toBeNull();
+            expect(screen.getByRole('complementary', { name: 'Map settings' })).toBeTruthy();
+        } finally {
+            delete document.fullscreenElement;
+            delete document.exitFullscreen;
+            unmount();
+            client.clear();
+        }
+    });
+
+    it('expands the map in the browser when fullscreen is denied and exits on Escape', async () => {
+        const client = new QueryClient();
+        const { container, unmount } = render(<QueryClientProvider client={client}><ControllerMap /></QueryClientProvider>);
+        const page = container.querySelector('.services-map-page');
+        page.requestFullscreen = jest.fn().mockRejectedValue(new Error('Fullscreen unavailable'));
+        fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }));
+        await screen.findByRole('button', { name: 'Exit fullscreen' });
+        expect(page.classList.contains('services-map-page--fullscreen')).toBe(true);
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(page.classList.contains('services-map-page--fullscreen')).toBe(false);
+        unmount();
+        client.clear();
     });
 
     it('uses inline palette styles when no Map ID is configured', () => {
@@ -108,7 +172,39 @@ describe('Services Map styling', () => {
         expect(marker.mock.lastCall[0]).toMatchObject({ label: { text: 'Kochi' }, icon: { fillOpacity: 0, strokeOpacity: 0 } });
     });
 
-    it('shows the customer address and link at the searched map point', () => {
+    it('highlights the city outline on request and keeps its density fill', () => {
+        const layer = { addGeoJson: jest.fn(), setStyle: jest.fn(), setMap: jest.fn() };
+        window.google.maps.Data = jest.fn(() => layer);
+        const props = {
+            map: {}, areas: [{ id: 'kochi', geometry: { type: 'Polygon', coordinates: [] } }], routes: [],
+            density: { view: 'city', cities: [{ cityId: 'kochi', legendBand: 1 }] },
+            palette: { cityOutline: '#7531a3', density: [null, '#f6cf8e'] }
+        };
+        const style = () => layer.setStyle.mock.lastCall[0]({ getProperty: () => 'kochi' });
+        const { rerender } = render(<ServicesMapLayers {...props} />);
+        expect(style()).toMatchObject({ strokeWeight: 1.5, strokeOpacity: 0.4, fillColor: '#f6cf8e', fillOpacity: 0.64 });
+        rerender(<ServicesMapLayers {...props} highlightCityBoundaries />);
+        expect(style()).toMatchObject({ strokeWeight: 3, strokeOpacity: 1, fillColor: '#f6cf8e', fillOpacity: 0.64 });
+    });
+
+    it('restores map settings on a fresh mount', () => {
+        const { result, unmount } = renderHook(useServicesMapSettings);
+        expect(result.current[0]).toEqual({
+            showCityLabels: true, showCityDots: true, showBasemap: true, highlightCityBoundaries: false
+        });
+        act(() => {
+            const [, setSetting] = result.current;
+            setSetting('showCityLabels', false);
+            setSetting('showCityDots', false);
+            setSetting('showBasemap', false);
+            setSetting('highlightCityBoundaries', true);
+        });
+        const saved = result.current[0];
+        unmount();
+        expect(renderHook(useServicesMapSettings).result.current[0]).toEqual(saved);
+    });
+
+    it('shows the customer identity, address and link at the searched map point', () => {
         const maps = window.google.maps;
         maps.Marker = jest.fn(() => ({ addListener: () => ({ remove: jest.fn() }), setMap: jest.fn() }));
         maps.SymbolPath = { CIRCLE: 'circle' };
@@ -118,31 +214,44 @@ describe('Services Map styling', () => {
         const map = { panTo: jest.fn(), getZoom: () => 14 };
         render(<ServicesMapLayers map={map} areas={[]} routes={[]} customer={customer} palette={{ pin: '#912', markerOutline: '#fff' }} />);
         expect(maps.Marker.mock.calls[0][0].position).toEqual({ lat: 10.233, lng: 76.1946 });
+        const identity = screen.getByText('Customer ID C/20').closest('.services-map-customer-identity');
+        expect(screen.getByText('Customer name').closest('.services-map-customer-identity')).toBe(identity);
+        expect(identity).not.toBeNull();
         expect(screen.getByText('Map Avenue, Aluva').textContent).toBe('Map Avenue, Aluva');
         expect(screen.getByRole('link', { name: 'Open customer information' }).getAttribute('href')).toBe('/controller/customer/C%2F20/about');
     });
 
-    it('labels each route stop and distinguishes start and end by color', () => {
+    it('draws separate trips with hover details and one counted customer home', () => {
         const maps = window.google.maps;
-        maps.Marker = jest.fn(() => ({ setMap: jest.fn() }));
+        const listen = () => ({ remove: jest.fn() });
+        const lineEvents = [];
+        const info = { addListener: listen, setContent: jest.fn(), setPosition: jest.fn(), open: jest.fn(), close: jest.fn() };
+        maps.InfoWindow = jest.fn(() => info);
+        maps.Polyline = jest.fn(() => {
+            const events = {};
+            lineEvents.push(events);
+            return { setMap: jest.fn(), addListener: (name, handler) => { events[name] = handler; return listen(); } };
+        });
+        maps.Marker = jest.fn(() => ({ setMap: jest.fn(), addListener: listen }));
         maps.Point = class Point {};
         maps.SymbolPath = { CIRCLE: 'circle', FORWARD_CLOSED_ARROW: 'arrow' };
         maps.LatLngBounds = jest.fn(() => ({ extend: jest.fn(), isEmpty: () => true }));
-        const travelStart = { latitude: 10.2, longitude: 76.2 };
-        const travelEnd = { latitude: 10.4, longitude: 76.3 };
-        const stops = [
-            { position: travelStart, status: 'Travel start' },
-            { position: { latitude: 10.3, longitude: 76.3 }, status: 'Travel end' },
-            { position: travelStart, status: 'Travel start' },
-            { position: travelEnd, status: 'Travel end' }
-        ];
-        render(<ServicesMapLayers map={{}} areas={[]} routes={[{ travelStart, travelEnd, technicianName: 'Worker', segments: [], stops }]}
+        const points = [10.1, 10.2, 10.3, 10.4].map(latitude => ({ latitude, longitude: 76.2 }));
+        const customer = { id: 'C1', name: 'Customer One', home: { latitude: 10.8, longitude: 76.4 } };
+        const makeTrip = (id, start, end) => ({ id, start, end, path: [start, end], customer, distanceMeters: 1400, durationSeconds: 65 });
+        const trips = [makeTrip('1', points[0], points[1]), makeTrip('2', points[2], points[3])];
+        render(<ServicesMapLayers map={{}} areas={[]} routes={[{ technicianName: 'Worker', trips }]}
             palette={{ routes: ['#135'], label: '#123', travelStart: '#173', travelEnd: '#922', markerOutline: '#fff' }} />);
-        expect(maps.Marker.mock.calls.map(([options]) => [options.label.text, options.label.color, options.icon.path])).toEqual([
-            ['Stop 1', '#123', 'circle'], ['Stop 2', '#123', 'circle'],
-            ['Travel start', '#173', 'arrow'], ['Travel end', '#922', 'circle']
+        expect(maps.Polyline.mock.calls.map(([options]) => options.path.map(point => point.lat))).toEqual([[10.1, 10.2], [10.3, 10.4]]);
+        expect(maps.Marker.mock.calls.map(([options]) => options.label.text)).toEqual([
+            'Travel 1 start', 'Travel 1 stop', 'Travel 2 start', 'Travel 2 stop', '2'
         ]);
+        expect(maps.Marker.mock.lastCall[0].position).toEqual({ lat: 10.8, lng: 76.4 });
+        lineEvents[0].mouseover({ latLng: points[0] });
+        expect(info.setContent.mock.lastCall[0].textContent).toContain('WorkerDistance: 1.4 kmTravel time: 1 min 5 secCustomer ID: C1Customer name: Customer One');
+        expect(info.open).toHaveBeenCalled();
     });
+
 
     it('inspects the count that colored the city or grid cell', async () => {
         const element = document.createElement('div');
