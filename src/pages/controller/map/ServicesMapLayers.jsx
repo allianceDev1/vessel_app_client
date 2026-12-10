@@ -118,7 +118,7 @@ function useDensityGrid(map, areas, density, palette) {
 
 function showTripDetails(info, map, position, worker, trip) {
     const content = document.createElement('div');
-    content.className = 'services-map-customer-popup';
+    content.className = 'services-map-trip-popup';
     const heading = document.createElement('strong');
     heading.textContent = worker;
     content.append(heading);

@@ -1,12 +1,12 @@
 import React, { useState } from 'react'
 import './about-customer.scss'
 import { useQuery } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
+import { IconCurrentLocation } from '@tabler/icons-react'
 import { api } from '../../../../api'
 import SkeletonGrid from '../../../UI_Primitives/skeleton/SkeletonGrid'
 import ErrorState from '../../../UI_Primitives/ui-states/ErrorState'
 import { TbEye, TbEyeOff, TbMoodSpark } from 'react-icons/tb'
-import googleMapsIcon from '../../../../assets/images/icons/google-maps.png'
 import { geoPointToLatLng } from '../../../../utils/map.utils'
 import Badge from '../../../UI_Primitives/badge/Badge'
 
@@ -26,9 +26,10 @@ const AboutCustomer = () => {
 
     const mapPosition = geoPointToLatLng(data?.address?.map_position)
     const coordinates = mapPosition ? `${mapPosition.lat}, ${mapPosition.lng}` : null
-    const mapLink = mapPosition
+    const googleMapsLink = mapPosition
         ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${mapPosition.lat},${mapPosition.lng}`)}`
         : null
+    const servicesMapLink = '/controller/map?' + new URLSearchParams({ customer_id })
 
     const renderNumberItem = (key, label, value) => {
         const hasValue = Boolean(value)
@@ -104,14 +105,21 @@ const AboutCustomer = () => {
                             <p className='text-value'>{data?.address?.land_mark}</p>
                         </div>
                     </div>
-                    {mapLink ? <a className="item location" href={mapLink} target="_blank" rel="noreferrer"
-                        aria-label={`Open customer location on map (${coordinates})`}>
+                    {googleMapsLink ? <Link className="item location" to={servicesMapLink}
+                        aria-label={`Open customer location on Services Map (${coordinates})`}
+                        title="Open in Services Map. Ctrl+click or Command+click opens Google Maps."
+                        onClick={event => {
+                            if (event.ctrlKey || event.metaKey) {
+                                event.preventDefault()
+                                window.open(googleMapsLink, '_blank', 'noopener,noreferrer')
+                            }
+                        }}>
                         <p className='label'>Map Location</p>
                         <div>
                             <p className='text-value'>{coordinates}</p>
-                            <img className="map-icon" src={googleMapsIcon} alt="" width={40} height={40} />
+                            <IconCurrentLocation className="map-icon" size={24} aria-hidden="true" />
                         </div>
-                    </a> : <div className="item">
+                    </Link> : <div className="item">
                         <p className='label'>Map Location</p>
                         <div>
                             <p className='text-value'>Not available</p>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useInfiniteQuery, useIsFetching, useQuery } from '@tanstack/react-query';
 import { useDispatch } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { TbAdjustmentsHorizontal, TbFilter, TbLoader, TbMaximize, TbMinimize, TbRoute, TbSearch } from 'react-icons/tb';
 import moment from 'moment-timezone';
 import { api } from '../../../api';
@@ -230,6 +230,8 @@ function RoutePanel({ technicians, technician, onTechnician, dateRange, onDates,
 export default function ControllerMap() {
     const dispatch = useDispatch();
     const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const customerId = searchParams.get('customer_id') ?? '';
     const [restored] = useState(() => {
         try { return JSON.parse(window.sessionStorage.getItem(MAP_RETURN_KEY)); }
         catch { return null; }
@@ -242,7 +244,7 @@ export default function ControllerMap() {
     const framedAreas = useRef(null);
     const restoreCamera = useRef(Boolean(restored?.camera));
     const [view, setView] = useState('density');
-    const [panel, setPanel] = useState(null);
+    const [panel, setPanel] = useState(() => customerId ? 'search' : null);
     const [mapSettings, setMapSetting] = useServicesMapSettings();
     const [city, setCity] = useState(restored?.city ?? '');
     const [cityFocus, setCityFocus] = useState(0);
@@ -250,7 +252,6 @@ export default function ControllerMap() {
     const [selection, setSelection] = useState(restored?.selection ?? null);
     const [selectingArea, setSelectingArea] = useState(false);
     const hasUpcomingRange = Boolean(filters.upcomingDate?.from && filters.upcomingDate?.to);
-    const [customerId, setCustomerId] = useState('');
     const [customerFocus, setCustomerFocus] = useState(0);
     const [technician, setTechnician] = useState('');
     const [dateRange, setDateRange] = useState(() => {
@@ -291,6 +292,7 @@ export default function ControllerMap() {
         enabled: Boolean(customerId), gcTime: 0, retry: false
     });
     const hasCustomerPosition = Boolean(customerQuery.data?.position);
+    const prioritizeCustomer = Boolean(customerId && cityFocus === 0 && (customerQuery.isPending || hasCustomerPosition));
     useEffect(() => {
         if (hasCustomerPosition) setPanel(open => open === 'search' ? null : open);
     }, [hasCustomerPosition, customerFocus]);
@@ -329,7 +331,7 @@ export default function ControllerMap() {
     }, [map]);
 
     useEffect(() => {
-        if (!map || (framedAreas.current?.areas === displayedAreas && framedAreas.current.focus === cityFocus)) return;
+        if (!map || prioritizeCustomer || (framedAreas.current?.areas === displayedAreas && framedAreas.current.focus === cityFocus)) return;
         if (restoreCamera.current && areasQuery.isSuccess) {
             restoreCamera.current = false;
             framedAreas.current = { areas: displayedAreas, focus: cityFocus };
@@ -355,7 +357,7 @@ export default function ControllerMap() {
         });
         map.fitBounds(bounds, 48);
         return () => listener.remove();
-    }, [map, city, displayedAreas, cityFocus, areasQuery.isSuccess]);
+    }, [map, city, displayedAreas, cityFocus, areasQuery.isSuccess, prioritizeCustomer]);
 
     useEffect(() => {
         try { window.sessionStorage.removeItem(MAP_RETURN_KEY); }
@@ -406,7 +408,12 @@ export default function ControllerMap() {
     }, [togglePanel, toggleFullscreen]);
 
     const searchCustomer = id => {
-        setCustomerId(id);
+        if (id !== customerId) {
+            const params = new URLSearchParams(searchParams);
+            if (id) params.set('customer_id', id);
+            else params.delete('customer_id');
+            setSearchParams(params, { replace: true });
+        }
         if (id) setCustomerFocus(value => value + 1);
     };
 
@@ -439,7 +446,7 @@ export default function ControllerMap() {
                 {panel && <aside id="services-map-panel" className="services-map-sidebar" aria-label={PANELS.find(item => item.id === panel)?.label}>
                     {panel === 'search' && <>
                         <SearchCity areas={areas} onSelect={id => { selectCity(id); setPanel(null); }} />
-                        <SearchCustomer query={customerQuery} customerId={customerId} onSearch={searchCustomer} />
+                        <SearchCustomer key={customerId} query={customerQuery} customerId={customerId} onSearch={searchCustomer} />
                     </>}
                     {panel === 'filters' && <>
                         <FilterForm options={areasQuery.data?.filters} value={filters} onApply={value => {
