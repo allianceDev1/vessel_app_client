@@ -21,7 +21,7 @@ import ErrorState from '../../../UI_Primitives/ui-states/ErrorState'
 import { REGISTRATION_TYPES } from '../../../../assets/javascript/pre_data/product'
 
 
-const ServiceRegistration = ({ customerId, customerName, serviceType, productType }) => {
+const ServiceRegistration = ({ customerId, customerName, serviceType, productType, onRegistrationChanged }) => {
     const dispatch = useDispatch()
     const [form, setForm] = useState({ product_type: productType || '', service_type: serviceType || '', priority: '1' })
     const [vErr, setVErr] = useState({})
@@ -100,6 +100,7 @@ const ServiceRegistration = ({ customerId, customerName, serviceType, productTyp
             }
 
             await api.cnAv1Axios.post('/customer/service/registration', body)
+            await onRegistrationChanged?.();
 
             dispatch(modal.pull.all())
             dispatch(toast.push({
@@ -109,6 +110,7 @@ const ServiceRegistration = ({ customerId, customerName, serviceType, productTyp
             }))
 
         } catch (error) {
+            onRegistrationChanged?.();
             dispatch(toast.push({
                 type: "danger",
                 head: 'Registration Failed',

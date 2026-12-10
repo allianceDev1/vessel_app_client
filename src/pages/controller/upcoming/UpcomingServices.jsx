@@ -5,6 +5,7 @@ import { modal, page } from '../../../redux/features/non_persisted/miniSystemSli
 import UpcomingReport from '../../../components/charts/upcoming-service/UpcomingReport';
 import Button from '../../../components/UI_Primitives/buttons/Button'
 import Dropdown from '../../../components/UI_Primitives/dropdown/Dropdown'
+import Message from '../../../components/UI_Primitives/message/Message'
 import FilterBox from '../../../components/forms/controller/upcoming-service/FilterBox';
 import { TbChevronDown, TbFilter } from 'react-icons/tb';
 import { useSearchParams } from 'react-router-dom';
@@ -15,13 +16,15 @@ import UpcomingServiceTable from '../../../components/modules/controller/upcomin
 const UpcomingServices = () => {
     const dispatch = useDispatch();
     const [searchParams, setSearchParams] = useSearchParams();
+    const selectedMapArea = searchParams.has('west');
 
     const handleChangeViewType = (type) => {
         setSearchParams((prev) => {
             const next = new URLSearchParams(prev);
             next.set('view_type', type);
+            next.delete('upcoming_service_page');
             return next;
-        })
+        }, { replace: selectedMapArea })
     }
 
     const viewTypeOptions = [
@@ -77,6 +80,8 @@ const UpcomingServices = () => {
                 <Button label={'Filter'} icon={<TbFilter />} size='small' outlined rounded style={{ width: '100px' }}
                     onClick={onClickFilter} severity={'secondary'} />
             </div>
+            {selectedMapArea && <Message className="upcoming-map-notice" type="warning" head="Map area filter active"
+                message="Showing results within the area selected on the Services Map." />}
             <div className="content">
                 {searchParams.get('fl') !== "Yes" && <UpcomingReport data={reportData} loading={reportLoading} error={reportError} updatedAt={reportDataUpdatedAt} />}
                 {searchParams.get('fl') === "Yes" && <UpcomingServiceTable />}

@@ -6,7 +6,7 @@ import { sfActions, sfSetting } from '../../../../redux/features/persisted/appli
 import InputText from '../../../UI_Primitives/inputs/InputText'
 import Button from '../../../UI_Primitives/buttons/Button'
 import { containsExactWord, toStandardText } from '../../../../utils/helpers/text-formatting'
-import { findFilteredWaterFlowStatus, findPhStatus, findRejectWaterFlowStatus, findTdsStatus } from '../../../../utils/flows/service_form_utils'
+import { findTdsStatus } from '../../../../utils/flows/service_form_utils'
 import Badge from '../../../UI_Primitives/badge/Badge'
 import Message from '../../../UI_Primitives/message/Message'
 import PumpMembFrSection from '../service-form-components/purifier/PumpMembFrSection'
@@ -33,6 +33,8 @@ const WpPumpMembrane = ({ pageKey }) => {
         const hasUvOnly = hasUV && !hasAlkaline && !hasRo
 
         return { hasUV, hasAlkaline, hasRo, hasUvOnly }
+
+        // eslint-disable-next-line
     }, [formResources])
     // productInForm?.current_condition?.fr_value || 0
 
@@ -73,11 +75,14 @@ const WpPumpMembrane = ({ pageKey }) => {
         let visibleCount = 1;
 
         for (let index = 0; index < checkupStages.length - 1; index++) {
-            const stageData = productInForm?.pump_membrane_checkups?.[checkupStages[index]?.key];
+            const stageKey = checkupStages[index]?.key;
+            const stageData = productInForm?.pump_membrane_checkups?.[stageKey];
 
-            if ((!stageData?.filtered_water?.flow_status || !stageData?.reject_water?.flow_status) ||
-                stageData?.filtered_water?.flow_status === "NORMAL" && stageData?.reject_water?.flow_status === "NORMAL") {
+            const filteredFlowStatus = stageData?.filtered_water?.flow_status;
+            const rejectFlowStatus = stageData?.reject_water?.flow_status;
+            const bothFlowsNormal = filteredFlowStatus === "NORMAL" && rejectFlowStatus === "NORMAL";
 
+            if (!filteredFlowStatus || !rejectFlowStatus || bothFlowsNormal) {
                 break;
             }
 
