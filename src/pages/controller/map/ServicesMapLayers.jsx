@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { MapCustomerPin } from './MapCustomerPin';
 import { useDensityInspection } from './useDensityInspection';
+import { technicianColorMap } from './technicianRouteColor';
 
 const mapsPoint = ({ latitude, longitude }) => ({ lat: latitude, lng: longitude });
 
@@ -116,21 +117,36 @@ function useDensityGrid(map, areas, density, palette) {
     }, [map, areas, density, palette]);
 }
 
-function showTripDetails(info, map, position, worker, trip) {
+const formatDuration = seconds => {
+    if (!Number.isFinite(seconds)) return 'Unavailable';
+    const total = Math.round(seconds);
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    return (hours ? hours + ' hr ' : '') + minutes + ' min ' + (total % 60) + ' sec';
+};
+const formatClock = value => value
+    ? new Date(value).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase()
+    : '—';
+
+function showTripDetails(info, map, position, route, trip, color) {
     const content = document.createElement('div');
     content.className = 'services-map-trip-popup';
     const heading = document.createElement('strong');
-    heading.textContent = worker;
+    heading.textContent = route.technicianName;
+    if (color) heading.style.color = color;
     content.append(heading);
     const distance = trip.distanceMeters === null ? 'Unavailable'
         : (trip.distanceMeters / 1000).toLocaleString(undefined, { maximumFractionDigits: 3 }) + ' km';
-    const seconds = Math.round(trip.durationSeconds);
-    const duration = trip.durationSeconds === null ? 'Unavailable'
-        : Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' sec';
-    for (const [label, value] of [
-        ['Distance', distance], ['Travel time', duration],
+    const rows = [
+        ['Date', route.date],
+        ['Total time', formatDuration(trip.durationSeconds)],
+        ['Running time', formatClock(trip.startedAt) + ' – ' + formatClock(trip.endedAt)],
+        ['Distance', distance],
         ['Customer ID', trip.customer.id], ['Customer name', trip.customer.name || 'Unavailable']
-    ]) {
+    ];
+    if (trip.customer.place) rows.push(['Place', trip.customer.place]);
+    if (trip.stopped) rows.push(['Status', 'Travel stopped before reaching the customer']);
+    for (const [label, value] of rows) {
         const line = document.createElement('p');
         line.textContent = label + ': ' + value;
         content.append(line);
@@ -138,6 +154,14 @@ function showTripDetails(info, map, position, worker, trip) {
     info.setContent(content);
     info.setPosition(position);
     info.open({ map, shouldFocus: false });
+}
+
+function decodeRoute(polyline) {
+    try {
+        return window.google.maps.geometry.encoding.decodePath(polyline).map(point => ({ lat: point.lat(), lng: point.lng() }));
+    } catch {
+        return [];
+    }
 }
 
 function useRouteLines(map, routes, palette) {
@@ -149,35 +173,36 @@ function useRouteLines(map, routes, palette) {
         const homes = new Map();
         const bounds = new maps.LatLngBounds();
         const info = new maps.InfoWindow({ disableAutoPan: true });
+        const colors = technicianColorMap(routes, palette.routes);
         let pinned = false;
         listeners.push(info.addListener('closeclick', () => { pinned = false; }));
-        const inspect = (overlay, worker, trip, fallback) => {
+        const inspect = (overlay, route, trip, fallback, color) => {
             listeners.push(
                 overlay.addListener('mouseover', event => {
-                    if (!pinned) showTripDetails(info, map, event.latLng ?? fallback, worker, trip);
+                    if (!pinned) showTripDetails(info, map, event.latLng ?? fallback, route, trip, color);
                 }),
                 overlay.addListener('mouseout', () => { if (!pinned) info.close(); }),
                 overlay.addListener('click', event => {
                     pinned = true;
-                    showTripDetails(info, map, event.latLng ?? fallback, worker, trip);
+                    showTripDetails(info, map, event.latLng ?? fallback, route, trip, color);
                 })
             );
             overlays.push(overlay);
         };
 
-        routes.forEach((route, index) => {
-            const color = palette.routes[index % palette.routes.length];
+        routes.forEach(route => {
+            const color = colors.get(route.technicianId);
             route.trips.forEach((trip, tripIndex) => {
                 const tripName = 'Travel ' + (tripIndex + 1);
-                if (trip.path.length >= 2) {
-                    const path = trip.path.map(mapsPoint);
+                const path = decodeRoute(trip.polyline);
+                if (path.length >= 2) {
                     path.forEach(point => bounds.extend(point));
                     const line = new maps.Polyline({ map, path, strokeColor: color, strokeOpacity: 0.92, strokeWeight: 5 });
-                    inspect(line, route.technicianName, trip, path[0]);
+                    inspect(line, route, trip, path[0], color);
                 }
                 const endpoints = [
                     { point: trip.start, text: tripName + ' start', color: palette.travelStart, icon: maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 3, labelOffset: 5 },
-                    { point: trip.end, text: tripName + ' stop', color: palette.travelEnd, icon: maps.SymbolPath.CIRCLE, scale: 5, labelOffset: -4 }
+                    { point: trip.end, text: tripName + (trip.stopped ? ' stopped' : ' end'), color: palette.travelEnd, icon: maps.SymbolPath.CIRCLE, scale: 5, labelOffset: -4 }
                 ];
                 for (const endpoint of endpoints) {
                     if (!endpoint.point) continue;
@@ -191,7 +216,7 @@ function useRouteLines(map, routes, palette) {
                             fillColor: endpoint.color, fillOpacity: 1, strokeColor: palette.markerOutline, strokeWeight: 2
                         }
                     });
-                    inspect(marker, route.technicianName, trip, position);
+                    inspect(marker, route, trip, position, color);
                 }
                 if (trip.customer.home) {
                     const home = homes.get(trip.customer.id) ?? { ...trip.customer, count: 0 };
@@ -204,16 +229,31 @@ function useRouteLines(map, routes, palette) {
         for (const home of homes.values()) {
             const position = mapsPoint(home.home);
             bounds.extend(position);
-            overlays.push(new maps.Marker({
+            const label = [home.id, home.name, home.place].filter(Boolean).join(' · ');
+            const pin = new maps.Marker({
                 map, position, zIndex: 900,
-                title: (home.name || home.id) + ' · ' + home.count + ' trips',
+                title: label + ' · ' + home.count + (home.count === 1 ? ' trip' : ' trips'),
                 label: { text: String(home.count), color: palette.label, fontWeight: '700', className: 'services-map-travel-label' },
                 icon: {
                     path: 'M -9 0 L 0 -8 L 9 0 L 6 0 L 6 8 L -6 8 L -6 0 Z',
                     scale: 1.2, labelOrigin: new maps.Point(14, 0),
                     fillColor: palette.cityOutline, fillOpacity: 1, strokeColor: palette.markerOutline, strokeWeight: 2
                 }
+            });
+            listeners.push(pin.addListener('click', () => {
+                const content = document.createElement('div');
+                content.className = 'services-map-trip-popup';
+                for (const [text, bold] of [[home.name || home.id, true], ['Customer ID: ' + home.id], home.place && ['Place: ' + home.place]].filter(Boolean)) {
+                    const line = document.createElement(bold ? 'strong' : 'p');
+                    line.textContent = text;
+                    content.append(line);
+                }
+                pinned = true;
+                info.setContent(content);
+                info.setPosition(position);
+                info.open({ map, shouldFocus: false });
             }));
+            overlays.push(pin);
         }
 
         if (!bounds.isEmpty()) {
