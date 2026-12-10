@@ -184,30 +184,49 @@
 .services-map-grid { position: absolute; pointer-events: none; }
 .services-map-city-label, .services-map-travel-label { padding: 2px 5px; border-radius: 4px; background: var(--surface); }
 .services-map-canvas .gm-style-iw-c, .services-map-canvas .gm-style-iw-tc::after { background: var(--surface); }
-.services-map-customer-popup { display: grid; gap: 5px; padding: 0 10px 10px 0; color: var(--text-primary); font-size: 13px; }
-.services-map-customer-popup > div { display: flex; align-items: center; gap: 4px; }
-.services-map-customer-popup strong { margin-right: auto; }
+.services-map-canvas .gm-style-iw-c:has(.services-map-customer-card) { padding: 0; border-radius: 12px; }
+.services-map-canvas .gm-style-iw-d:has(.services-map-customer-card) { overflow: auto !important; }
+.services-map-customer-card {
+    box-sizing: border-box;
+    width: min(280px, calc(100vw - 48px));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px;
+    padding: 6px 12px 10px;
+    color: var(--text-primary);
+    font-size: 13px;
+    line-height: 1.4;
+}
 .services-map-customer-identity {
     display: grid;
-    gap: 2px;
-    margin-right: auto;
-    padding: 5px 8px;
+    justify-items: start;
+    gap: 3px;
+    overflow-wrap: anywhere;
+}
+.services-map-customer-identity strong { font-size: 14px; font-weight: 650; line-height: 1.25; }
+.services-map-customer-id {
+    padding: 1px 6px;
     border-radius: 5px;
     background: var(--color-primary-bg);
     color: var(--color-primary-text);
+    font-size: 11px;
     font-weight: 600;
-    overflow-wrap: anywhere;
 }
-.services-map-page .services-map-customer-popup button, .services-map-customer-popup a {
+.services-map-customer-link {
     display: inline-grid;
-    min-width: 28px;
-    min-height: 28px;
+    width: 34px;
+    height: 34px;
     place-items: center;
-    padding: 0;
-    background: var(--surface);
+    border-radius: 50%;
+    background: var(--color-primary-bg);
     color: var(--color-primary-text);
 }
-.services-map-customer-popup p { margin: 0; color: var(--text-secondary); }
+.services-map-customer-link:hover { background: var(--color-primary-bg-hover); color: var(--color-primary-text); }
+.services-map-customer-link svg { width: 18px; height: 18px; }
+.services-map-customer-card p, .services-map-trip-popup p { margin: 0; color: var(--text-secondary); }
+.services-map-customer-card p { font-size: 12px; }
+.services-map-trip-popup { display: grid; gap: 5px; padding: 0 10px 10px 0; color: var(--text-primary); font-size: 13px; }
 .services-map-density-inspection {
     position: absolute;
     z-index: 2;

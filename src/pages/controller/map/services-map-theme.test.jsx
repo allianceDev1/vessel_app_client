@@ -11,6 +11,7 @@ import { useServicesMapSettings } from './useServicesMapSettings';
 import { useServicesMapTheme } from './useServicesMapTheme';
 
 const mockNavigate = jest.fn();
+const mockSearchParams = jest.fn();
 
 jest.mock('react-redux', () => ({
     useDispatch: () => jest.fn(),
@@ -18,6 +19,7 @@ jest.mock('react-redux', () => ({
 }));
 jest.mock('react-router-dom', () => ({
     useNavigate: () => mockNavigate,
+    useSearchParams: () => mockSearchParams(),
     Link: ({ to, children, ...props }) => <a href={to} {...props}>{children}</a>
 }), { virtual: true });
 jest.mock('../../../api', () => ({
@@ -35,6 +37,7 @@ describe('Services Map styling', () => {
     beforeEach(() => {
         mode = 'light';
         mockNavigate.mockClear();
+        mockSearchParams.mockReturnValue([new URLSearchParams(), jest.fn()]);
         useGoogleMapsLoader.mockReturnValue({ isLoaded: false });
         useSelector.mockImplementation(selector => selector({ map: {}, system: { theme: mode } }));
         originalMatchMedia = window.matchMedia;
@@ -326,19 +329,34 @@ describe('Services Map styling', () => {
 
     it('shows the customer identity, address and link at the searched map point', () => {
         const maps = window.google.maps;
-        maps.Marker = jest.fn(() => ({ addListener: () => ({ remove: jest.fn() }), setMap: jest.fn() }));
-        maps.SymbolPath = { CIRCLE: 'circle' };
+        const markerEvents = {};
+        const mapEvents = {};
+        const listen = events => (name, callback) => {
+            events[name] = callback;
+            return { remove: () => delete events[name] };
+        };
+        maps.Marker = jest.fn(() => ({ addListener: listen(markerEvents), setMap: jest.fn() }));
+        maps.Point = class { constructor(x, y) { this.x = x; this.y = y; } };
         maps.InfoWindow = jest.fn(({ content }) => ({ open: () => document.body.append(content), close: () => content.remove() }));
         const customer = { id: 'C/20', name: 'Customer name', address: { address: 'Map Avenue', place: 'Aluva' },
             position: { latitude: 10.233, longitude: 76.1946 } };
-        const map = { panTo: jest.fn(), getZoom: () => 14 };
+        const map = { panTo: jest.fn(), getZoom: () => 14, addListener: listen(mapEvents) };
         render(<ServicesMapLayers map={map} areas={[]} routes={[]} customer={customer} palette={{ pin: '#912', markerOutline: '#fff' }} />);
-        expect(maps.Marker.mock.calls[0][0].position).toEqual({ lat: 10.233, lng: 76.1946 });
+        expect(maps.Marker.mock.calls[0][0]).toMatchObject({
+            position: { lat: 10.233, lng: 76.1946 },
+            icon: { path: expect.stringMatching(/^M 12,24/), anchor: { x: 12, y: 24 } }
+        });
         const identity = screen.getByText('Customer ID C/20').closest('.services-map-customer-identity');
         expect(screen.getByText('Customer name').closest('.services-map-customer-identity')).toBe(identity);
         expect(identity).not.toBeNull();
         expect(screen.getByText('Map Avenue, Aluva').textContent).toBe('Map Avenue, Aluva');
         expect(screen.getByRole('link', { name: 'Open customer information' }).getAttribute('href')).toBe('/controller/customer/C%2F20/about');
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(screen.queryByText('Customer name')).toBeNull();
+        markerEvents.click();
+        expect(screen.getByText('Customer name')).toBeTruthy();
+        mapEvents.click();
+        expect(screen.queryByText('Customer name')).toBeNull();
     });
 
     it('draws separate trips with hover details and one counted customer home', () => {
