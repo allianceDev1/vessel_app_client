@@ -24,7 +24,8 @@ export function useServicesMapTheme() {
         return {
             scheme: dark ? 'DARK' : 'LIGHT',
             density,
-            routes: ['--color-success', '--color-danger', '--status-purple-text', '--color-warning', '--text-primary'].map(color),
+            routes: ['--color-success', '--color-danger', '--status-purple-text', '--color-warning', '--text-primary'].map(color)
+                .concat(['#1f77b4', '#17becf', '#e377c2', '#8c564b', '#bcbd22', '#7f7f7f']),
             label: color('--text-primary'),
             cityOutline: color('--status-purple-text'),
             pin: color('--color-danger'),
