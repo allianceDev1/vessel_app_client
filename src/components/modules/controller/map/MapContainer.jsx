@@ -27,6 +27,7 @@ export const MapContainer = ({
     showBasemap = true,
     densityInspection = false,
     limitZoomToIndia = false,
+    fullscreenControl = true,
 }) => {
     const mapRef = useRef(null);
     const [mapInstance, setMapInstance] = useState(null);
@@ -43,7 +44,7 @@ export const MapContainer = ({
             disableDefaultUI: true,
             gestureHandling: 'greedy',
             zoomControl: true,
-            fullscreenControl: true,
+            fullscreenControl,
             backgroundColor,
             ...(limitZoomToIndia && { minZoom: indiaMinimumZoom(mapRef.current.clientWidth, mapRef.current.clientHeight) }),
             ...(mapId ? {
@@ -58,7 +59,7 @@ export const MapContainer = ({
         if (onMapReady) {
             onMapReady(map);
         }
-    }, [initialCenter, initialZoom, mapInstance, onMapReady, mapId, colorScheme, styles, backgroundColor, limitZoomToIndia]);
+    }, [initialCenter, initialZoom, mapInstance, onMapReady, mapId, colorScheme, styles, backgroundColor, limitZoomToIndia, fullscreenControl]);
 
     useEffect(() => {
         if (!mapInstance) return;

@@ -17,7 +17,7 @@ export const findSpareTypeAmount = (
 
     const {
         selling_rate = 0,
-        purchase_cost = 0,
+        // purchase_cost = 0,
         ...packagePricing
     } = sparePriceList ?? {};
 
