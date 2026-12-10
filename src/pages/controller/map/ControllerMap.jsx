@@ -6,13 +6,13 @@ import { TbAdjustmentsHorizontal, TbFilter, TbLoader, TbMaximize, TbMinimize, Tb
 import moment from 'moment-timezone';
 import { api } from '../../../api';
 import { MapContainer } from '../../../components/modules/controller/map/MapContainer';
-import Message from '../../../components/UI_Primitives/message/Message';
 import { useGoogleMapsLoader } from '../../../hooks/useGoogleMapsLoader';
 import { useMapBounds } from '../../../hooks/useMapBounds';
 import { page } from '../../../redux/features/non_persisted/miniSystemSlice';
 import { toStandardText } from '../../../utils/helpers/text-formatting';
 import env from '../../../config/env';
 import { ServicesMapLayers } from './ServicesMapLayers';
+import { technicianColorMap } from './technicianRouteColor';
 import { MapAreaSelection } from './MapAreaSelection';
 import { useServicesMapFullscreen } from './useServicesMapFullscreen';
 import { useServicesMapSettings } from './useServicesMapSettings';
@@ -188,9 +188,10 @@ function CityList({ areas, city, density, onSelect, fetching }) {
 }
 
 function RoutePanel({ technicians, technician, onTechnician, dateRange, onDates, dates, query, routes, routeColors, onLoad, onClear }) {
+    const technicianColors = useMemo(() => technicianColorMap(routes, routeColors), [routes, routeColors]);
     return (
         <section className="services-map-section services-map-route-panel">
-            <Message className="services-map-route-notice" type="info" message="Routes are under development." />
+            <p className="services-map-subtle">Calculated start-to-end road route, not the exact path travelled.</p>
             <SelectField label="Route technician" value={technician} onChange={onTechnician} options={technicians} placeholder="All technicians" />
             <fieldset className="services-map-range">
                 <legend>Travel dates</legend>
@@ -212,12 +213,13 @@ function RoutePanel({ technicians, technician, onTechnician, dateRange, onDates,
             {query.isError && <p role="alert">{query.error?.message || 'Could not load routes.'}</p>}
             {query.isSuccess && !routes.length && <p>No ended travel sessions for these dates.</p>}
             {routes.length > 0 && <ul className="services-map-route-list">
-                {routes.map((route, index) => (
+                {routes.map(route => (
                     <li key={route.date + ':' + route.technicianId}>
-                        <span className="services-map-swatch" style={{ background: routeColors[index % routeColors.length] }} />
+                        <span className="services-map-swatch" style={{ background: technicianColors.get(route.technicianId) }} />
                         <div>
                             <strong>{route.technicianName} · {route.date}</strong>
-                            <span>{number(route.trips.length)} {route.trips.length === 1 ? 'trip' : 'trips'}</span>
+                            <span>{number(route.trips.length)} {route.trips.length === 1 ? 'trip' : 'trips'}
+                                {route.trips.some(trip => trip.stopped) && ' · includes stopped travel'}</span>
                         </div>
                     </li>
                 ))}
@@ -305,6 +307,10 @@ export default function ControllerMap() {
         staleTime: Infinity, gcTime: 0, retry: false, refetchOnWindowFocus: false
     });
     const routes = useMemo(() => routeQuery.data?.pages.flatMap(result => result.routes) ?? EMPTY, [routeQuery.data]);
+    const routeLegend = useMemo(() => {
+        const colors = technicianColorMap(routes, palette.routes);
+        return new Map(routes.map(route => [route.technicianId, { name: route.technicianName, color: colors.get(route.technicianId) }]));
+    }, [routes, palette.routes]);
     const { fetchNextPage, hasNextPage, isFetching, isSuccess } = routeQuery;
     const fetchingMapResources = useIsFetching({ queryKey: ['services-map'] });
     const loadingMapResources = fetchingMapResources > 0 || (!isLoaded && !loadError);
@@ -513,8 +519,9 @@ export default function ControllerMap() {
                     <span>Official city boundary data is unavailable.</span>
                 </div>}
                 {isLoaded && view === 'routes' && routes.length > 0 && <div className="services-map-legend">
-                    <strong>Recorded technician trips</strong>
-                    <span>Hover or select a trip for details</span>
+                    <strong>Calculated technician routes</strong>
+                    <div>{[...routeLegend].map(([id, item]) => <span key={id}><i className="services-map-swatch" style={{ background: item.color }} />{item.name}</span>)}</div>
+                    <span>Hover or select a route for details · ▶ start · ● end · ⌂ customer</span>
                 </div>}
             </section>
         </div>
