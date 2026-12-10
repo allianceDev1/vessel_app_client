@@ -5,6 +5,14 @@ function buildHitTest(maps, areas, density) {
     const rows = new Map(density.cities.map(row => [row.cityId, row]));
     const cell = density.cells[0];
     const step = cell ? cell.bounds.east - cell.bounds.west : 0;
+    if (density.byArea) {
+        const counts = new Map(density.cells.map(({ x, y, mappedCount }) => [x + ':' + y, mappedCount]));
+        return point => {
+            if (!point || !step) return null;
+            const count = counts.get(Math.floor(point.lng() / step) + ':' + Math.floor(point.lat() / step));
+            return count ? { name: 'Grid area', count, grid: false } : null;
+        };
+    }
     const cells = new Map(density.cells.map(({ cityId, x, y, mappedCount }) =>
         [cityId + ':' + x + ':' + y, mappedCount]));
     const relevantCities = grid ? new Set(density.cells.map(row => row.cityId))

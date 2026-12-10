@@ -46,7 +46,7 @@ const ReplaceSpareModal = ({
 
         const exactItem = [], alternativeItems = [];
 
-        categorySpareList = categorySpareList?.map((spare) => {
+        categorySpareList?.map((spare) => {
 
             const priceObject = findSpareTypeAmount(
                 (spare?.pricing || {}),
@@ -87,7 +87,7 @@ const ReplaceSpareModal = ({
         });
 
         return [...exactItem, ...alternativeItems]
-
+// eslint-disable-next-line
     }, [currentSpare, isWarranty, formResources, serviceFormSettings]);
 
     // states

@@ -39,7 +39,10 @@ export function MapCustomerPin({ map, customer, palette }) {
     return createPortal(
         <div className="services-map-customer-popup">
             <div>
-                <strong>{customer.name}</strong>
+                <div className="services-map-customer-identity">
+                    <strong>{customer.name}</strong>
+                    <span>Customer ID {customer.id}</span>
+                </div>
                 <Link to={'/controller/customer/' + encodeURIComponent(customer.id) + '/about'}
                     title="Open customer information" aria-label="Open customer information"><TbArrowUpRight /></Link>
                 <button type="button" title="Close" aria-label="Close customer information" onClick={() => popup.current?.close()}><TbX /></button>

@@ -3,9 +3,8 @@ import { MapCustomerPin } from './MapCustomerPin';
 import { useDensityInspection } from './useDensityInspection';
 
 const mapsPoint = ({ latitude, longitude }) => ({ lat: latitude, lng: longitude });
-const samePosition = (left, right) => left && right && left.latitude === right.latitude && left.longitude === right.longitude;
 
-function useCityOutlines(map, areas, density, palette) {
+function useCityOutlines(map, areas, density, palette, highlighted) {
     useEffect(() => {
         const boundaryAreas = areas.filter(area => area.geometry);
         if (!map || !boundaryAreas.length) return;
@@ -19,12 +18,13 @@ function useCityOutlines(map, areas, density, palette) {
             const city = countByCity.get(feature.getProperty('cityId'));
             const band = density?.view === 'city' ? city?.legendBand ?? 0 : 0;
             return {
-                clickable: false, strokeColor: palette.cityOutline, strokeWeight: 2, strokeOpacity: 0.9,
+                clickable: false, strokeColor: palette.cityOutline,
+                strokeWeight: highlighted ? 3 : 1.5, strokeOpacity: highlighted ? 1 : 0.4,
                 fillColor: palette.density[band] || palette.markerOutline, fillOpacity: band ? 0.64 : 0
             };
         });
         return () => layer.setMap(null);
-    }, [map, areas, density, palette]);
+    }, [map, areas, density, palette, highlighted]);
 }
 
 function useCityLabels(map, areas, palette, showLabels, showDots) {
@@ -91,18 +91,23 @@ function useDensityGrid(map, areas, density, palette) {
                 const point = projection.fromLatLngToDivPixel(new maps.LatLng(lat, lng));
                 return { x: point.x - origin.x, y: point.y - origin.y };
             };
+            const drawCell = cell => {
+                const { north, south, east, west } = cell.bounds;
+                const start = toPixel(north, west);
+                const end = toPixel(south, east);
+                context.fillStyle = palette.density[cell.legendBand];
+                context.fillRect(start.x, start.y, end.x - start.x, end.y - start.y);
+            };
+            if (density.byArea) {
+                density.cells.forEach(drawCell);
+                return;
+            }
             for (const area of areas) {
                 if (!area.geometry || !cellsByCity.has(area.id)) continue;
                 context.save();
                 traceBoundary(context, area, toPixel);
                 context.clip('evenodd');
-                for (const cell of cellsByCity.get(area.id)) {
-                    const { north, south, east, west } = cell.bounds;
-                    const start = toPixel(north, west);
-                    const end = toPixel(south, east);
-                    context.fillStyle = palette.density[cell.legendBand];
-                    context.fillRect(start.x, start.y, end.x - start.x, end.y - start.y);
-                }
+                cellsByCity.get(area.id).forEach(drawCell);
                 context.restore();
             }
         };
@@ -111,76 +116,125 @@ function useDensityGrid(map, areas, density, palette) {
     }, [map, areas, density, palette]);
 }
 
+function showTripDetails(info, map, position, worker, trip) {
+    const content = document.createElement('div');
+    content.className = 'services-map-customer-popup';
+    const heading = document.createElement('strong');
+    heading.textContent = worker;
+    content.append(heading);
+    const distance = trip.distanceMeters === null ? 'Unavailable'
+        : (trip.distanceMeters / 1000).toLocaleString(undefined, { maximumFractionDigits: 3 }) + ' km';
+    const seconds = Math.round(trip.durationSeconds);
+    const duration = trip.durationSeconds === null ? 'Unavailable'
+        : Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' sec';
+    for (const [label, value] of [
+        ['Distance', distance], ['Travel time', duration],
+        ['Customer ID', trip.customer.id], ['Customer name', trip.customer.name || 'Unavailable']
+    ]) {
+        const line = document.createElement('p');
+        line.textContent = label + ': ' + value;
+        content.append(line);
+    }
+    info.setContent(content);
+    info.setPosition(position);
+    info.open({ map, shouldFocus: false });
+}
+
 function useRouteLines(map, routes, palette) {
     useEffect(() => {
         if (!map || !routes.length) return;
         const maps = window.google.maps;
         const overlays = [];
+        const listeners = [];
+        const homes = new Map();
         const bounds = new maps.LatLngBounds();
+        const info = new maps.InfoWindow({ disableAutoPan: true });
+        let pinned = false;
+        listeners.push(info.addListener('closeclick', () => { pinned = false; }));
+        const inspect = (overlay, worker, trip, fallback) => {
+            listeners.push(
+                overlay.addListener('mouseover', event => {
+                    if (!pinned) showTripDetails(info, map, event.latLng ?? fallback, worker, trip);
+                }),
+                overlay.addListener('mouseout', () => { if (!pinned) info.close(); }),
+                overlay.addListener('click', event => {
+                    pinned = true;
+                    showTripDetails(info, map, event.latLng ?? fallback, worker, trip);
+                })
+            );
+            overlays.push(overlay);
+        };
+
         routes.forEach((route, index) => {
             const color = palette.routes[index % palette.routes.length];
-            for (const segment of route.segments) {
-                const path = maps.geometry.encoding.decodePath(segment.polyline);
-                for (const point of path) bounds.extend(point);
-                overlays.push(new maps.Polyline({ map, path, strokeColor: color, strokeOpacity: 0.92, strokeWeight: 4, clickable: false }));
-            }
-            const isTravel = route.travelStart !== undefined || route.travelEnd !== undefined;
-            const start = isTravel ? route.travelStart : route.stops[0]?.position;
-            const end = isTravel ? route.travelEnd : route.stops.at(-1)?.position;
-            const startIndex = isTravel ? route.stops.findIndex(stop => stop.status === 'Travel start' && samePosition(stop.position, start)) : 0;
-            const endIndex = isTravel ? route.stops.findLastIndex(stop => stop.status !== 'Travel start' && samePosition(stop.position, end)) : route.stops.length - 1;
-            const endpoints = [
-                { point: start, text: isTravel ? 'Travel start' : 'Start', color: palette.travelStart, icon: maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 3, labelOffset: 5 },
-                { point: end, text: isTravel ? 'Travel end' : 'End', color: palette.travelEnd, icon: maps.SymbolPath.CIRCLE, scale: 5, labelOffset: -4 }
-            ].filter(endpoint => endpoint.point);
-            const stopLabels = new Map();
-            let stopNumber = 0;
-            route.stops.forEach((stop, stopIndex) => {
-                const position = mapsPoint(stop.position);
-                bounds.extend(position);
-                if (stopIndex === startIndex || stopIndex === endIndex) return;
-                const text = 'Stop ' + ++stopNumber;
-                const pointKey = position.lat + ':' + position.lng;
-                const precedingLabels = stopLabels.get(pointKey) ?? 0;
-                stopLabels.set(pointKey, precedingLabels + 1);
-                const scale = stop.status === 'In Service' ? 7 : 4;
-                const labelOffset = (samePosition(stop.position, start) ? 35 : 18) + precedingLabels * 20;
-                overlays.push(new maps.Marker({
-                    map, position, title: route.technicianName + ' · ' + text + ' · ' + stop.status,
-                    label: { text, color: palette.label, fontSize: '12px', fontWeight: '600', className: 'services-map-travel-label' },
-                    icon: {
-                        path: maps.SymbolPath.CIRCLE, scale, labelOrigin: new maps.Point(0, labelOffset / scale),
-                        fillColor: color, fillOpacity: stop.status === 'In Service' ? 0.35 : 1,
-                        strokeColor: palette.markerOutline, strokeWeight: 2
-                    }
-                }));
+            route.trips.forEach((trip, tripIndex) => {
+                const tripName = 'Travel ' + (tripIndex + 1);
+                if (trip.path.length >= 2) {
+                    const path = trip.path.map(mapsPoint);
+                    path.forEach(point => bounds.extend(point));
+                    const line = new maps.Polyline({ map, path, strokeColor: color, strokeOpacity: 0.92, strokeWeight: 5 });
+                    inspect(line, route.technicianName, trip, path[0]);
+                }
+                const endpoints = [
+                    { point: trip.start, text: tripName + ' start', color: palette.travelStart, icon: maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 3, labelOffset: 5 },
+                    { point: trip.end, text: tripName + ' stop', color: palette.travelEnd, icon: maps.SymbolPath.CIRCLE, scale: 5, labelOffset: -4 }
+                ];
+                for (const endpoint of endpoints) {
+                    if (!endpoint.point) continue;
+                    const position = mapsPoint(endpoint.point);
+                    bounds.extend(position);
+                    const marker = new maps.Marker({
+                        map, position, title: route.technicianName + ' · ' + endpoint.text, zIndex: 1000,
+                        label: { text: endpoint.text, color: endpoint.color, fontSize: '12px', fontWeight: '700', className: 'services-map-travel-label' },
+                        icon: {
+                            path: endpoint.icon, scale: endpoint.scale, labelOrigin: new maps.Point(0, endpoint.labelOffset),
+                            fillColor: endpoint.color, fillOpacity: 1, strokeColor: palette.markerOutline, strokeWeight: 2
+                        }
+                    });
+                    inspect(marker, route.technicianName, trip, position);
+                }
+                if (trip.customer.home) {
+                    const home = homes.get(trip.customer.id) ?? { ...trip.customer, count: 0 };
+                    home.count += 1;
+                    homes.set(trip.customer.id, home);
+                }
             });
-            for (const endpoint of endpoints) {
-                const position = mapsPoint(endpoint.point);
-                bounds.extend(position);
-                overlays.push(new maps.Marker({
-                    map, position, title: route.technicianName + ' · ' + endpoint.text, zIndex: 1000,
-                    label: { text: endpoint.text, color: endpoint.color, fontSize: '12px', fontWeight: '700', className: 'services-map-travel-label' },
-                    icon: {
-                        path: endpoint.icon, scale: endpoint.scale, labelOrigin: new maps.Point(0, endpoint.labelOffset),
-                        fillColor: endpoint.color, fillOpacity: 1, strokeColor: palette.markerOutline, strokeWeight: 2
-                    }
-                }));
-            }
         });
+
+        for (const home of homes.values()) {
+            const position = mapsPoint(home.home);
+            bounds.extend(position);
+            overlays.push(new maps.Marker({
+                map, position, zIndex: 900,
+                title: (home.name || home.id) + ' · ' + home.count + ' trips',
+                label: { text: String(home.count), color: palette.label, fontWeight: '700', className: 'services-map-travel-label' },
+                icon: {
+                    path: 'M -9 0 L 0 -8 L 9 0 L 6 0 L 6 8 L -6 8 L -6 0 Z',
+                    scale: 1.2, labelOrigin: new maps.Point(14, 0),
+                    fillColor: palette.cityOutline, fillOpacity: 1, strokeColor: palette.markerOutline, strokeWeight: 2
+                }
+            }));
+        }
+
         if (!bounds.isEmpty()) {
             if (bounds.getNorthEast().equals(bounds.getSouthWest())) {
                 map.panTo(bounds.getCenter());
                 if (map.getZoom() < 14) map.setZoom(14);
             } else map.fitBounds(bounds, 54);
         }
-        return () => overlays.forEach(overlay => overlay.setMap(null));
+        return () => {
+            listeners.forEach(listener => listener.remove());
+            info.close();
+            overlays.forEach(overlay => overlay.setMap(null));
+        };
     }, [map, routes, palette]);
 }
 
-export function ServicesMapLayers({ map, areas, density, customer, customerFocus, routes, palette, showCityLabels = true, showCityDots = true }) {
+
+export function ServicesMapLayers({ map, areas, density, customer, customerFocus, routes, palette,
+    showCityLabels = true, showCityDots = true, highlightCityBoundaries = false }) {
     const inspection = useDensityInspection(map, areas, density);
-    useCityOutlines(map, areas, density, palette);
+    useCityOutlines(map, areas, density, palette, highlightCityBoundaries);
     useCityLabels(map, areas, palette, showCityLabels, showCityDots);
     useDensityGrid(map, areas, density, palette);
     useRouteLines(map, routes, palette);

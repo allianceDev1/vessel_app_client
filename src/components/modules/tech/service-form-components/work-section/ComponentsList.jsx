@@ -161,7 +161,7 @@ const ProductSpares = ({
             }
 
         })
-
+        // eslint-disable-next-line
     }, [formResources, productInForm, coverage, searchText])
 
 

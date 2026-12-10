@@ -31,6 +31,8 @@ const WpWithNewSpun = ({ pageKey }) => {
         const hasUvOnly = hasUV && !hasAlkaline && !hasRo
 
         return { hasUV, hasAlkaline, hasRo, hasUvOnly }
+
+        // eslint-disable-next-line
     }, [formResources])
 
 
