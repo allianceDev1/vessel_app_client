@@ -1,27 +1,32 @@
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
+import { useGoogleMapsLoader } from '../../../hooks/useGoogleMapsLoader';
 import { MapContainer } from '../../../components/modules/controller/map/MapContainer';
 import ControllerMap from './ControllerMap';
+import { MapAreaSelection } from './MapAreaSelection';
 import { ServicesMapLayers } from './ServicesMapLayers';
 import { useDensityInspection } from './useDensityInspection';
 import { useServicesMapSettings } from './useServicesMapSettings';
 import { useServicesMapTheme } from './useServicesMapTheme';
+
+const mockNavigate = jest.fn();
 
 jest.mock('react-redux', () => ({
     useDispatch: () => jest.fn(),
     useSelector: jest.fn()
 }));
 jest.mock('react-router-dom', () => ({
+    useNavigate: () => mockNavigate,
     Link: ({ to, children, ...props }) => <a href={to} {...props}>{children}</a>
 }), { virtual: true });
 jest.mock('../../../api', () => ({
     api: { ssCv2Axios: {
         get: async path => path === '/map/areas' ? { areas: [] } : [],
-        post: async () => ({ view: 'city', cities: [] })
+        post: async (_path, { zoom }) => ({ view: zoom ? 'grid' : 'city', cities: [], cells: [] })
     } }
 }));
-jest.mock('../../../hooks/useGoogleMapsLoader', () => ({ useGoogleMapsLoader: () => ({ isLoaded: false }) }));
+jest.mock('../../../hooks/useGoogleMapsLoader', () => ({ useGoogleMapsLoader: jest.fn() }));
 
 describe('Services Map styling', () => {
     let mode;
@@ -29,6 +34,8 @@ describe('Services Map styling', () => {
 
     beforeEach(() => {
         mode = 'light';
+        mockNavigate.mockClear();
+        useGoogleMapsLoader.mockReturnValue({ isLoaded: false });
         useSelector.mockImplementation(selector => selector({ map: {}, system: { theme: mode } }));
         originalMatchMedia = window.matchMedia;
         window.matchMedia = jest.fn(() => ({
@@ -47,6 +54,7 @@ describe('Services Map styling', () => {
         window.matchMedia = originalMatchMedia;
         document.documentElement.removeAttribute('style');
         window.localStorage.removeItem('vessel.services-map.settings');
+        window.sessionStorage.removeItem('vessel.services-map.upcoming-selection');
     });
 
     it('passes the JavaScript Map ID and active scheme without inline styles', () => {
@@ -59,6 +67,90 @@ describe('Services Map styling', () => {
     it('can disable Google fullscreen when the page provides its own control', () => {
         render(<MapContainer fullscreenControl={false} />);
         expect(window.google.maps.Map.mock.calls[0][1].fullscreenControl).toBe(false);
+    });
+
+    it('converts the dragged rectangle to map bounds regardless of drag direction', () => {
+        window.google.maps.Point = class Point {
+            constructor(x, y) { this.x = x; this.y = y; }
+        };
+        window.google.maps.OverlayView = class OverlayView {
+            getProjection() {
+                return { fromContainerPixelToLatLng: ({ x, y }) => ({ lng: () => 76 + x / 100, lat: () => 11 - y / 100 }) };
+            }
+            setMap(map) { if (map) this.draw(); else this.onRemove(); }
+        };
+        const onSelect = jest.fn();
+        const map = { get: key => key === 'gestureHandling' ? 'cooperative' : true, setOptions: jest.fn() };
+        const { container, rerender } = render(<MapAreaSelection map={map} active onSelect={onSelect} />);
+        expect(map.setOptions).toHaveBeenCalledWith({ gestureHandling: 'none', draggable: false });
+        const area = container.firstChild;
+        area.setPointerCapture = jest.fn();
+        area.getBoundingClientRect = () => ({ left: 10, top: 20, width: 200, height: 200 });
+        const pointer = (name, clientX, clientY) => fireEvent(area, Object.assign(new Event(name, { bubbles: true }), {
+            clientX, clientY, pointerId: 1, button: 0, isPrimary: true
+        }));
+        pointer('pointerdown', 90, 100);
+        pointer('pointerup', 30, 40);
+        expect(onSelect).toHaveBeenCalledWith({ west: 76.2, east: 76.8, north: 10.8, south: 10.2 });
+        rerender(<MapAreaSelection map={map} active={false} onSelect={onSelect} />);
+        expect(map.setOptions).toHaveBeenLastCalledWith({ gestureHandling: 'cooperative', draggable: true });
+    });
+
+    it('keeps area selection at grid zoom and waits for confirmation before navigating', async () => {
+        useGoogleMapsLoader.mockReturnValue({ isLoaded: true });
+        let zoom = 14;
+        const coordinate = (lat, lng) => ({ lat: () => lat, lng: () => lng });
+        const listeners = new Set();
+        const maps = window.google.maps;
+        maps.Map.mockReturnValue({
+            getBounds: () => ({ getNorthEast: () => coordinate(11, 77), getSouthWest: () => coordinate(10, 76) }),
+            getZoom: () => zoom, getCenter: () => null, getMapTypeId: () => 'roadmap',
+            addListener: (event, callback) => {
+                if (event === 'idle') listeners.add(callback);
+                return { remove: () => listeners.delete(callback) };
+            },
+            setOptions: jest.fn()
+        });
+        maps.event = { removeListener: listener => listener.remove() };
+        maps.LatLngBounds = class { isEmpty() { return true; } };
+        maps.Rectangle = jest.fn(() => ({ setMap: jest.fn() }));
+        maps.Point = class { constructor(x, y) { this.x = x; this.y = y; } };
+        maps.OverlayView = class {
+            getProjection() { return { fromContainerPixelToLatLng: ({ x, y }) => coordinate(11 - y / 100, 76 + x / 100) }; }
+            setMap(map) { if (map) this.draw(); else this.onRemove(); }
+        };
+        const client = new QueryClient();
+        const { container, unmount } = render(<QueryClientProvider client={client}><ControllerMap /></QueryClientProvider>);
+        await screen.findByText('Customers per area');
+        expect(screen.getByText('150+')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Select area' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+        fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-01' } });
+        fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-10' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+        await screen.findByRole('button', { name: 'Select area' });
+        act(() => { zoom = 13; listeners.forEach(listener => listener()); });
+        expect(screen.queryByRole('button', { name: 'Select area' })).toBeNull();
+        expect(screen.queryByText('Customers per area')).toBeNull();
+        act(() => { zoom = 14; listeners.forEach(listener => listener()); });
+        fireEvent.click(await screen.findByRole('button', { name: 'Select area' }));
+        const area = container.querySelector('.services-map-area-selector');
+        area.setPointerCapture = jest.fn();
+        area.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 });
+        const pointer = (name, clientX, clientY) => fireEvent(area, Object.assign(new Event(name, { bubbles: true }), {
+            clientX, clientY, pointerId: 1, button: 0, isPrimary: true
+        }));
+        pointer('pointerdown', 20, 20);
+        pointer('pointerup', 80, 80);
+        expect(mockNavigate).not.toHaveBeenCalled();
+        expect(maps.Rectangle).toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'View upcoming services' }));
+        const [path] = mockNavigate.mock.lastCall;
+        const [pathname, search] = path.split('?');
+        expect(pathname).toBe('/controller/upcoming');
+        expect(Object.fromEntries(new URLSearchParams(search))).toMatchObject({ from_date: '2026-12-01', west: '76.2000000' });
+        unmount();
+        client.clear();
     });
 
     it('includes the map and interactive toolbar in native fullscreen', () => {
@@ -105,6 +197,34 @@ describe('Services Map styling', () => {
         expect(page.classList.contains('services-map-page--fullscreen')).toBe(true);
         fireEvent.keyDown(document, { key: 'Escape' });
         expect(page.classList.contains('services-map-page--fullscreen')).toBe(false);
+        unmount();
+        client.clear();
+    });
+
+    it('opens map controls from shortcuts and keeps shortcuts out of text fields', async () => {
+        const client = new QueryClient();
+        const { unmount } = render(<QueryClientProvider client={client}><ControllerMap /></QueryClientProvider>);
+        const press = (key, target = document) => fireEvent.keyDown(target, { key, shiftKey: true });
+        press('F');
+        expect(screen.getByRole('complementary', { name: 'Filters' })).toBeTruthy();
+        press('S');
+        expect(screen.getByRole('complementary', { name: 'Search' })).toBeTruthy();
+        press('R', screen.getByLabelText('Customer ID'));
+        expect(screen.queryByRole('complementary', { name: 'Routes' })).toBeNull();
+        press('R');
+        expect(screen.getByText('Routes are under development.')).toBeTruthy();
+        press('M');
+        const shortcuts = within(screen.getByRole('region', { name: 'Keyboard shortcuts' }));
+        expect(shortcuts.getAllByRole('definition').map(row => row.textContent)).toEqual(['Shift+F', 'Shift+S', 'Shift+R', 'Shift+M', 'Shift+X']);
+        const cityLabels = screen.getByRole('switch', { name: 'Show city labels' });
+        expect(cityLabels.getAttribute('aria-checked')).toBe('true');
+        fireEvent.click(cityLabels);
+        expect(cityLabels.getAttribute('aria-checked')).toBe('false');
+        expect(JSON.parse(window.localStorage.getItem('vessel.services-map.settings')).showCityLabels).toBe(false);
+        press('X');
+        await screen.findByRole('button', { name: 'Exit fullscreen' });
+        press('X');
+        expect(screen.getByRole('button', { name: 'Fullscreen' })).toBeTruthy();
         unmount();
         client.clear();
     });

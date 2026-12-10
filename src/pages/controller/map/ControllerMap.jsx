@@ -1,38 +1,42 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useInfiniteQuery, useIsFetching, useQuery } from '@tanstack/react-query';
 import { useDispatch } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
 import { TbAdjustmentsHorizontal, TbFilter, TbLoader, TbMaximize, TbMinimize, TbRoute, TbSearch } from 'react-icons/tb';
 import moment from 'moment-timezone';
 import { api } from '../../../api';
 import { MapContainer } from '../../../components/modules/controller/map/MapContainer';
+import Message from '../../../components/UI_Primitives/message/Message';
 import { useGoogleMapsLoader } from '../../../hooks/useGoogleMapsLoader';
 import { useMapBounds } from '../../../hooks/useMapBounds';
 import { page } from '../../../redux/features/non_persisted/miniSystemSlice';
 import { toStandardText } from '../../../utils/helpers/text-formatting';
 import env from '../../../config/env';
 import { ServicesMapLayers } from './ServicesMapLayers';
+import { MapAreaSelection } from './MapAreaSelection';
 import { useServicesMapFullscreen } from './useServicesMapFullscreen';
 import { useServicesMapSettings } from './useServicesMapSettings';
 import { useServicesMapTheme } from './useServicesMapTheme';
 import './controller-map.scss';
 
-const DATE_FILTERS = [
-    ['nextServiceDate', 'Next service date'], ['expiryDate', 'Package expiry date']
-];
+const SERVICE_TYPES = [{ id: 'SERVICE', name: 'Service' }, { id: 'RENEWAL', name: 'Renewal' }];
+const MAP_RETURN_KEY = 'vessel.services-map.upcoming-selection';
 const INDIA_TIMEZONE = 'Asia/Kolkata';
 const CITY_CENTER = { lat: 10.0241, lng: 76.3210 };
 const GRID_MIN_ZOOM = 14;
 const EMPTY = [];
 const privateQuery = { meta: { persist: false } };
 const CITY_DENSITY_LABELS = ['0', '1–99', '100–499', '500–1,499', '1,500+'];
-const GRID_DENSITY_LABELS = ['0', '1–9', '10–49', '50–199', '200+'];
+const GRID_DENSITY_LABELS = ['0', '1–9', '10–49', '50–149', '150+'];
 const number = value => (value ?? 0).toLocaleString();
 const PANELS = [
-    { id: 'filters', label: 'Filters', Icon: TbFilter },
-    { id: 'search', label: 'Search', Icon: TbSearch },
-    { id: 'routes', label: 'Routes', Icon: TbRoute },
-    { id: 'settings', label: 'Map settings', Icon: TbAdjustmentsHorizontal }
+    { id: 'filters', label: 'Filters', key: 'F', Icon: TbFilter },
+    { id: 'search', label: 'Search', key: 'S', Icon: TbSearch },
+    { id: 'routes', label: 'Routes', key: 'R', Icon: TbRoute },
+    { id: 'settings', label: 'Map settings', key: 'M', Icon: TbAdjustmentsHorizontal }
 ];
+const FULLSCREEN_KEY = 'X';
+const MAP_SHORTCUTS = [...PANELS, { id: 'fullscreen', label: 'Toggle fullscreen', key: FULLSCREEN_KEY }];
 const MAP_SETTINGS = [
     ['showCityLabels', 'Show city labels'],
     ['showCityDots', 'Show city dots'],
@@ -81,20 +85,21 @@ function FilterForm({ options, value, onApply }) {
                 <SelectField label="Package" value={draft.packageId ?? ''} disabled={!draft.productType}
                     placeholder={draft.productType ? 'All' : 'Select a product type'} onChange={value => setField('packageId', value)} options={packages} />
                 <SelectField label="Registration type" value={draft.registrationType ?? ''} onChange={value => setField('registrationType', value)} options={codeOptions(options?.registrationTypes)} />
-                {DATE_FILTERS.map(([key, label]) => (
-                    <fieldset key={key} className="services-map-range">
-                        <legend>{label}</legend>
+                <SelectField label="Service type" value={draft.serviceType ?? ''} options={SERVICE_TYPES}
+                    placeholder="Service and renewal" onChange={type => setField('serviceType', type)} />
+                    <fieldset className="services-map-range">
+                        <legend>Upcoming date range</legend>
                         {['from', 'to'].map(part => (
                             <label className="services-map-field" key={part}>
                                 <span>{part === 'from' ? 'From' : 'To'}</span>
-                                <input type="date" value={draft[key]?.[part] ?? ''}
-                                    min={part === 'to' ? draft[key]?.from : undefined}
-                                    max={part === 'from' ? draft[key]?.to : undefined}
-                                    onChange={event => setField(key, { ...draft[key], [part]: event.target.value })} />
+                                <input type="date" value={draft.upcomingDate?.[part] ?? ''}
+                                    required={Boolean(draft.serviceType || draft.upcomingDate?.[part === 'from' ? 'to' : 'from'])}
+                                    min={part === 'to' ? draft.upcomingDate?.from : undefined}
+                                    max={part === 'from' ? draft.upcomingDate?.to : undefined}
+                                    onChange={event => setField('upcomingDate', { ...draft.upcomingDate, [part]: event.target.value })} />
                             </label>
                         ))}
                     </fieldset>
-                ))}
                 <div className="services-map-actions">
                     <button type="submit" className="services-map-primary">Apply filters</button>
                     <button type="button" onClick={() => { setDraft({}); onApply({}); }}>Clear</button>
@@ -185,6 +190,7 @@ function CityList({ areas, city, density, onSelect, fetching }) {
 function RoutePanel({ technicians, technician, onTechnician, dateRange, onDates, dates, query, routes, routeColors, onLoad, onClear }) {
     return (
         <section className="services-map-section services-map-route-panel">
+            <Message className="services-map-route-notice" type="info" message="Routes are under development." />
             <SelectField label="Route technician" value={technician} onChange={onTechnician} options={technicians} placeholder="All technicians" />
             <fieldset className="services-map-range">
                 <legend>Travel dates</legend>
@@ -223,18 +229,27 @@ function RoutePanel({ technicians, technician, onTechnician, dateRange, onDates,
 
 export default function ControllerMap() {
     const dispatch = useDispatch();
+    const navigate = useNavigate();
+    const [restored] = useState(() => {
+        try { return JSON.parse(window.sessionStorage.getItem(MAP_RETURN_KEY)); }
+        catch { return null; }
+    });
     const { isLoaded, loadError } = useGoogleMapsLoader();
     const palette = useServicesMapTheme();
     const { pageRef, fullscreen, toggleFullscreen } = useServicesMapFullscreen();
     const [map, setMap] = useState(null);
-    const camera = useRef(null);
+    const camera = useRef(restored?.camera ?? null);
     const framedAreas = useRef(null);
+    const restoreCamera = useRef(Boolean(restored?.camera));
     const [view, setView] = useState('density');
     const [panel, setPanel] = useState(null);
     const [mapSettings, setMapSetting] = useServicesMapSettings();
-    const [city, setCity] = useState('');
+    const [city, setCity] = useState(restored?.city ?? '');
     const [cityFocus, setCityFocus] = useState(0);
-    const [filters, setFilters] = useState({});
+    const [filters, setFilters] = useState(restored?.filters ?? {});
+    const [selection, setSelection] = useState(restored?.selection ?? null);
+    const [selectingArea, setSelectingArea] = useState(false);
+    const hasUpcomingRange = Boolean(filters.upcomingDate?.from && filters.upcomingDate?.to);
     const [customerId, setCustomerId] = useState('');
     const [customerFocus, setCustomerFocus] = useState(0);
     const [technician, setTechnician] = useState('');
@@ -266,7 +281,9 @@ export default function ControllerMap() {
         }, { signal }),
         enabled: areasQuery.isSuccess && view === 'density', placeholderData: keepPreviousData, staleTime: 25_000, gcTime: 60_000
     });
-    const isGridDensity = densityQuery.data?.view === 'grid';
+    const density = !gridZoom && densityQuery.data?.view === 'grid' ? undefined : densityQuery.data;
+    const isGridDensity = density?.view === 'grid';
+    const canSelectArea = Boolean(map && view === 'density' && hasUpcomingRange && isGridDensity);
     const densityLabels = isGridDensity ? GRID_DENSITY_LABELS : CITY_DENSITY_LABELS;
     const customerQuery = useQuery({
         ...privateQuery, queryKey: ['services-map', 'customer', customerId],
@@ -295,6 +312,10 @@ export default function ControllerMap() {
     }, [view, isSuccess, hasNextPage, isFetching, fetchNextPage]);
 
     useEffect(() => {
+        if (!canSelectArea) setSelectingArea(false);
+    }, [canSelectArea]);
+
+    useEffect(() => {
         dispatch(page.config({ title: 'Services Map', note: 'Customer coverage and technician work routes', unsetPageContainer: true }));
     }, [dispatch]);
 
@@ -309,6 +330,11 @@ export default function ControllerMap() {
 
     useEffect(() => {
         if (!map || (framedAreas.current?.areas === displayedAreas && framedAreas.current.focus === cityFocus)) return;
+        if (restoreCamera.current && areasQuery.isSuccess) {
+            restoreCamera.current = false;
+            framedAreas.current = { areas: displayedAreas, focus: cityFocus };
+            return;
+        }
         const bounds = new window.google.maps.LatLngBounds();
         for (const area of displayedAreas) {
             if (area.bounds) {
@@ -329,19 +355,55 @@ export default function ControllerMap() {
         });
         map.fitBounds(bounds, 48);
         return () => listener.remove();
-    }, [map, city, displayedAreas, cityFocus]);
+    }, [map, city, displayedAreas, cityFocus, areasQuery.isSuccess]);
+
+    useEffect(() => {
+        try { window.sessionStorage.removeItem(MAP_RETURN_KEY); }
+        catch { /* The map still works without session storage. */ }
+    }, []);
+
+    const openUpcoming = bounds => {
+        const { from, to } = filters.upcomingDate;
+        const params = new URLSearchParams({ fl: 'Yes', view_type: 'product', from_date: from, end_date: to });
+        for (const [key, value] of Object.entries(bounds)) params.set(key, value.toFixed(7));
+        for (const [key, value] of Object.entries({ city_id: city, product_type: filters.productType,
+            package_id: filters.packageId, service_type: filters.serviceType, registration_type: filters.registrationType })) {
+            if (value) params.set(key, value);
+        }
+        try { window.sessionStorage.setItem(MAP_RETURN_KEY, JSON.stringify({ camera: camera.current, city, filters, selection: bounds })); }
+        catch { /* Navigation still works without session storage. */ }
+        navigate('/controller/upcoming?' + params);
+    };
 
     const selectCity = id => {
+        setSelection(null);
+        setSelectingArea(false);
         setCity(id);
         setCityFocus(value => value + 1);
         setView('density');
     };
 
-    const togglePanel = id => {
+    const togglePanel = useCallback(id => {
+        setSelectingArea(false);
         setPanel(open => open === id ? null : id);
         if (id === 'filters') setView('density');
         if (id === 'routes') setView('routes');
-    };
+    }, []);
+
+    useEffect(() => {
+        const handleShortcut = event => {
+            if (event.defaultPrevented || event.repeat || event.isComposing || !event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+            if (event.target?.isContentEditable || event.target?.closest?.('input, textarea, select, [role="textbox"], [role="combobox"]')) return;
+            const key = event.key.toUpperCase();
+            const destination = PANELS.find(item => item.key === key);
+            if (!destination && key !== FULLSCREEN_KEY) return;
+            event.preventDefault();
+            if (destination) togglePanel(destination.id);
+            else toggleFullscreen();
+        };
+        document.addEventListener('keydown', handleShortcut);
+        return () => document.removeEventListener('keydown', handleShortcut);
+    }, [togglePanel, toggleFullscreen]);
 
     const searchCustomer = id => {
         setCustomerId(id);
@@ -352,24 +414,39 @@ export default function ControllerMap() {
         <div ref={pageRef} className={fullscreen ? 'services-map-page services-map-page--fullscreen' : 'services-map-page'}>
             <div className="services-map-overlays">
                 <div className="services-map-toolbar" role="group" aria-label="Services Map controls">
-                    {PANELS.map(({ id, label, Icon }) => (
+                    {PANELS.map(({ id, label, key, Icon }) => (
                         <button type="button" key={id} aria-expanded={panel === id}
+                            title={label + ' (Shift+' + key + ')'} aria-keyshortcuts={'Shift+' + key}
                             aria-controls={panel === id ? 'services-map-panel' : undefined} onClick={() => togglePanel(id)}>
                             <Icon aria-hidden="true" />{label}{id === 'filters' && Object.keys(filters).length > 0 && ' (' + Object.keys(filters).length + ')'}
                         </button>
                     ))}
-                    <button type="button" onClick={toggleFullscreen}>
+                    <button type="button" onClick={toggleFullscreen} aria-keyshortcuts={'Shift+' + FULLSCREEN_KEY}
+                        title={(fullscreen ? 'Exit fullscreen' : 'Fullscreen') + ' (Shift+' + FULLSCREEN_KEY + ')'}>
                         {fullscreen ? <TbMinimize aria-hidden="true" /> : <TbMaximize aria-hidden="true" />}
                         {fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
                     </button>
+                    {canSelectArea && <button type="button" aria-pressed={selectingArea} onClick={() => {
+                        setPanel(null);
+                        setSelectingArea(active => !active);
+                    }}>{selectingArea ? 'Cancel area selection' : 'Select area'}</button>}
+                    {canSelectArea && selection && !selectingArea && <>
+                        <button type="button" className="services-map-primary" onClick={() => openUpcoming(selection)}>View upcoming services</button>
+                        <button type="button" onClick={() => setSelection(null)}>Clear selection</button>
+                    </>}
                 </div>
+                {canSelectArea && selectingArea && <p className="services-map-area-instruction" role="status">Drag a rectangle on the map.</p>}
                 {panel && <aside id="services-map-panel" className="services-map-sidebar" aria-label={PANELS.find(item => item.id === panel)?.label}>
                     {panel === 'search' && <>
                         <SearchCity areas={areas} onSelect={id => { selectCity(id); setPanel(null); }} />
                         <SearchCustomer query={customerQuery} customerId={customerId} onSearch={searchCustomer} />
                     </>}
                     {panel === 'filters' && <>
-                        <FilterForm options={areasQuery.data?.filters} value={filters} onApply={setFilters} />
+                        <FilterForm options={areasQuery.data?.filters} value={filters} onApply={value => {
+                            setFilters(value);
+                            setSelection(null);
+                            setSelectingArea(false);
+                        }} />
                         {areasQuery.isLoading && <p className="services-map-notice" role="status">Loading service cities…</p>}
                         {(areasQuery.isError || densityQuery.isError) && <p className="services-map-notice" role="alert">{(areasQuery.error ?? densityQuery.error)?.message}</p>}
                         <CityList areas={areas} city={city} density={densityQuery.data} onSelect={selectCity} fetching={densityQuery.isFetching} />
@@ -383,10 +460,22 @@ export default function ControllerMap() {
                     </>}
                     {panel === 'settings' && <div className="services-map-settings">
                         {MAP_SETTINGS.map(([key, label]) => (
-                            <label key={key} className="services-map-label-toggle">
-                                <input type="checkbox" checked={mapSettings[key]} onChange={event => setMapSetting(key, event.target.checked)} /> {label}
-                            </label>
+                            <button key={key} type="button" className="services-map-switch" role="switch" aria-checked={mapSettings[key]}
+                                onClick={() => setMapSetting(key, !mapSettings[key])}>
+                                {label}<span className="services-map-switch-track" aria-hidden="true" />
+                            </button>
                         ))}
+                        <section className="services-map-shortcuts" aria-labelledby="services-map-shortcuts-heading">
+                            <h2 id="services-map-shortcuts-heading">Keyboard shortcuts</h2>
+                            <dl>
+                                {MAP_SHORTCUTS.map(({ id, label, key }) => (
+                                    <div key={id}>
+                                        <dt>{label}</dt>
+                                        <dd><kbd>Shift+{key}</kbd></dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </section>
                     </div>}
                 </aside>}
             </div>
@@ -396,18 +485,23 @@ export default function ControllerMap() {
                 {isLoaded && <MapContainer key={palette.scheme} initialCenter={camera.current?.center ?? CITY_CENTER} initialZoom={camera.current?.zoom ?? 8}
                     mapId={env.GOOGLE_MAPS_MAP_ID} colorScheme={palette.scheme} styles={palette.basemapStyles} onMapReady={setMap}
                     backgroundColor={palette.markerOutline} showBasemap={mapSettings.showBasemap}
-                    densityInspection={view === 'density' && hasVisibleBoundary} limitZoomToIndia fullscreenControl={false}>
-                    <ServicesMapLayers map={map} areas={displayedAreas} density={view === 'density' ? densityQuery.data : undefined}
+                    densityInspection={view === 'density' && (hasVisibleBoundary || isGridDensity)} limitZoomToIndia fullscreenControl={false}>
+                    <ServicesMapLayers map={map} areas={displayedAreas} density={view === 'density' ? density : undefined}
                         customer={customerQuery.data} customerFocus={customerFocus} routes={view === 'routes' ? routes : EMPTY}
                         palette={palette} showCityLabels={mapSettings.showCityLabels} showCityDots={mapSettings.showCityDots}
                         highlightCityBoundaries={mapSettings.highlightCityBoundaries} />
+                    <MapAreaSelection map={map} active={selectingArea && canSelectArea}
+                        selection={canSelectArea ? selection : null} color={palette.cityOutline} onSelect={bounds => {
+                            setSelection(bounds);
+                            setSelectingArea(false);
+                        }} />
                 </MapContainer>}
-                {isLoaded && view === 'density' && hasVisibleBoundary && <div className="services-map-legend">
+                {isLoaded && view === 'density' && (hasVisibleBoundary || isGridDensity) && <div className="services-map-legend">
                     <strong>{isGridDensity ? 'Customers per area' : 'Customers inside city boundary'}</strong>
                     <div>{densityLabels.map((label, index) => <span key={label}><i className="services-map-swatch" style={{ background: palette.density[index] ?? undefined }} />{label}</span>)}</div>
                     <span>Hover or select a colored area for its count</span>
                 </div>}
-                {isLoaded && view === 'density' && displayedAreas.length > 0 && !hasVisibleBoundary && <div className="services-map-legend">
+                {isLoaded && view === 'density' && displayedAreas.length > 0 && !hasVisibleBoundary && !isGridDensity && <div className="services-map-legend">
                     <strong>City locations</strong>
                     <span>Official city boundary data is unavailable.</span>
                 </div>}

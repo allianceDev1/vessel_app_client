@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export function useServicesMapFullscreen() {
     const pageRef = useRef(null);
@@ -20,7 +20,7 @@ export function useServicesMapFullscreen() {
         return () => document.removeEventListener('keydown', exitOnEscape);
     }, [expanded]);
 
-    const toggleFullscreen = async () => {
+    const toggleFullscreen = useCallback(async () => {
         const page = pageRef.current;
         if (!page) return;
         if (document.fullscreenElement === page) {
@@ -35,7 +35,7 @@ export function useServicesMapFullscreen() {
                 setExpanded(true);
             }
         }
-    };
+    }, [expanded]);
 
     return { pageRef, fullscreen: nativeFullscreen || expanded, toggleFullscreen };
 }

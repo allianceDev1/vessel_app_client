@@ -91,18 +91,23 @@ function useDensityGrid(map, areas, density, palette) {
                 const point = projection.fromLatLngToDivPixel(new maps.LatLng(lat, lng));
                 return { x: point.x - origin.x, y: point.y - origin.y };
             };
+            const drawCell = cell => {
+                const { north, south, east, west } = cell.bounds;
+                const start = toPixel(north, west);
+                const end = toPixel(south, east);
+                context.fillStyle = palette.density[cell.legendBand];
+                context.fillRect(start.x, start.y, end.x - start.x, end.y - start.y);
+            };
+            if (density.byArea) {
+                density.cells.forEach(drawCell);
+                return;
+            }
             for (const area of areas) {
                 if (!area.geometry || !cellsByCity.has(area.id)) continue;
                 context.save();
                 traceBoundary(context, area, toPixel);
                 context.clip('evenodd');
-                for (const cell of cellsByCity.get(area.id)) {
-                    const { north, south, east, west } = cell.bounds;
-                    const start = toPixel(north, west);
-                    const end = toPixel(south, east);
-                    context.fillStyle = palette.density[cell.legendBand];
-                    context.fillRect(start.x, start.y, end.x - start.x, end.y - start.y);
-                }
+                cellsByCity.get(area.id).forEach(drawCell);
                 context.restore();
             }
         };

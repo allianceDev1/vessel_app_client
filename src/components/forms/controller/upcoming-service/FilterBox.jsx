@@ -124,6 +124,7 @@ const FilterBox = () => {
       next.delete('package_id');
       next.delete('service_type');
       next.delete('service_index');
+      for (const key of ['west', 'south', 'east', 'north', 'registration_type']) next.delete(key);
       return next;
     })
   }
