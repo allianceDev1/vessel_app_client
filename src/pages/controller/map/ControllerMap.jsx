@@ -12,6 +12,7 @@ import { page } from '../../../redux/features/non_persisted/miniSystemSlice';
 import { toStandardText } from '../../../utils/helpers/text-formatting';
 import env from '../../../config/env';
 import { ServicesMapLayers } from './ServicesMapLayers';
+import { cityDensityLabels, gridDensityLabels } from './densityBands';
 import { technicianColorMap } from './technicianRouteColor';
 import { MapAreaSelection } from './MapAreaSelection';
 import { useServicesMapFullscreen } from './useServicesMapFullscreen';
@@ -26,8 +27,6 @@ const CITY_CENTER = { lat: 10.0241, lng: 76.3210 };
 const GRID_MIN_ZOOM = 14;
 const EMPTY = [];
 const privateQuery = { meta: { persist: false } };
-const CITY_DENSITY_LABELS = ['0', '1–99', '100–499', '500–1,499', '1,500+'];
-const GRID_DENSITY_LABELS = ['0', '1–9', '10–49', '50–149', '150+'];
 const number = value => (value ?? 0).toLocaleString();
 const PANELS = [
     { id: 'filters', label: 'Filters', key: 'F', Icon: TbFilter },
@@ -287,7 +286,7 @@ export default function ControllerMap() {
     const density = !gridZoom && densityQuery.data?.view === 'grid' ? undefined : densityQuery.data;
     const isGridDensity = density?.view === 'grid';
     const canSelectArea = Boolean(map && view === 'density' && hasUpcomingRange && isGridDensity);
-    const densityLabels = isGridDensity ? GRID_DENSITY_LABELS : CITY_DENSITY_LABELS;
+    const densityLabels = isGridDensity ? gridDensityLabels : cityDensityLabels;
     const customerQuery = useQuery({
         ...privateQuery, queryKey: ['services-map', 'customer', customerId],
         queryFn: ({ signal }) => api.ssCv2Axios.get('/map/customers/' + encodeURIComponent(customerId), { signal }),
@@ -307,10 +306,6 @@ export default function ControllerMap() {
         staleTime: Infinity, gcTime: 0, retry: false, refetchOnWindowFocus: false
     });
     const routes = useMemo(() => routeQuery.data?.pages.flatMap(result => result.routes) ?? EMPTY, [routeQuery.data]);
-    const routeLegend = useMemo(() => {
-        const colors = technicianColorMap(routes, palette.routes);
-        return new Map(routes.map(route => [route.technicianId, { name: route.technicianName, color: colors.get(route.technicianId) }]));
-    }, [routes, palette.routes]);
     const { fetchNextPage, hasNextPage, isFetching, isSuccess } = routeQuery;
     const fetchingMapResources = useIsFetching({ queryKey: ['services-map'] });
     const loadingMapResources = fetchingMapResources > 0 || (!isLoaded && !loadError);
@@ -520,7 +515,6 @@ export default function ControllerMap() {
                 </div>}
                 {isLoaded && view === 'routes' && routes.length > 0 && <div className="services-map-legend">
                     <strong>Calculated technician routes</strong>
-                    <div>{[...routeLegend].map(([id, item]) => <span key={id}><i className="services-map-swatch" style={{ background: item.color }} />{item.name}</span>)}</div>
                     <span>Hover or select a route for details · ▶ start · ● end · ⌂ customer</span>
                 </div>}
             </section>

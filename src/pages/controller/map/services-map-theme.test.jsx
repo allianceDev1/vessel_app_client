@@ -6,6 +6,7 @@ import { MapContainer } from '../../../components/modules/controller/map/MapCont
 import ControllerMap from './ControllerMap';
 import { MapAreaSelection } from './MapAreaSelection';
 import { ServicesMapLayers } from './ServicesMapLayers';
+import { cityDensityLabels, getGridDensityBand } from './densityBands';
 import { useDensityInspection } from './useDensityInspection';
 import { useServicesMapSettings } from './useServicesMapSettings';
 import { useServicesMapTheme } from './useServicesMapTheme';
@@ -125,7 +126,7 @@ describe('Services Map styling', () => {
         const client = new QueryClient();
         const { container, unmount } = render(<QueryClientProvider client={client}><ControllerMap /></QueryClientProvider>);
         await screen.findByText('Customers per area');
-        expect(screen.getByText('150+')).toBeTruthy();
+        expect(screen.getByText('10+')).toBeTruthy();
         expect(screen.queryByRole('button', { name: 'Select area' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
         fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-01' } });
@@ -296,19 +297,39 @@ describe('Services Map styling', () => {
         expect(marker.mock.lastCall[0]).toMatchObject({ label: { text: 'Kochi' }, icon: { fillOpacity: 0, strokeOpacity: 0 } });
     });
 
+    it('uses the highest grid color band starting at 10 customers', () => {
+        expect([0, 1, 2, 3, 4, 5, 9, 10, 15].map(getGridDensityBand)).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4]);
+    });
+
     it('highlights the city outline on request and keeps its density fill', () => {
         const layer = { addGeoJson: jest.fn(), setStyle: jest.fn(), setMap: jest.fn() };
         window.google.maps.Data = jest.fn(() => layer);
         const props = {
             map: {}, areas: [{ id: 'kochi', geometry: { type: 'Polygon', coordinates: [] } }], routes: [],
-            density: { view: 'city', cities: [{ cityId: 'kochi', legendBand: 1 }] },
-            palette: { cityOutline: '#7531a3', density: [null, '#f6cf8e'] }
+            density: { view: 'city', cities: [{ cityId: 'kochi', mappedCount: 72 }] },
+            palette: { cityOutline: '#7531a3', density: [null, '#f6cf8e', '#efae54', '#dd862c', '#a95819'] }
         };
         const style = () => layer.setStyle.mock.lastCall[0]({ getProperty: () => 'kochi' });
         const { rerender } = render(<ServicesMapLayers {...props} />);
         expect(style()).toMatchObject({ strokeWeight: 1.5, strokeOpacity: 0.4, fillColor: '#f6cf8e', fillOpacity: 0.64 });
         rerender(<ServicesMapLayers {...props} highlightCityBoundaries />);
         expect(style()).toMatchObject({ strokeWeight: 3, strokeOpacity: 1, fillColor: '#f6cf8e', fillOpacity: 0.64 });
+    });
+
+    it('uses the highest city color band starting at 500 customers', () => {
+        const layer = { addGeoJson: jest.fn(), setStyle: jest.fn(), setMap: jest.fn() };
+        window.google.maps.Data = jest.fn(() => layer);
+        const props = {
+            map: {}, areas: [{ id: 'kochi', geometry: { type: 'Polygon', coordinates: [] } }], routes: [],
+            palette: { density: [null, '#f6cf8e', '#efae54', '#dd862c', '#a95819'] }
+        };
+        const density = mappedCount => ({ view: 'city', cities: [{ cityId: 'kochi', mappedCount }] });
+        const fillColor = () => layer.setStyle.mock.lastCall[0]({ getProperty: () => 'kochi' }).fillColor;
+        const { rerender } = render(<ServicesMapLayers {...props} density={density(499)} />);
+        expect(fillColor()).toBe('#dd862c');
+        rerender(<ServicesMapLayers {...props} density={density(500)} />);
+        expect(fillColor()).toBe('#a95819');
+        expect(cityDensityLabels).toEqual(['0', '1–99', '100–249', '250–499', '500+']);
     });
 
     it('restores map settings on a fresh mount', () => {
