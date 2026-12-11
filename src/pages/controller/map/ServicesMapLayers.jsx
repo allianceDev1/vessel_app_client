@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { MapCustomerPin } from './MapCustomerPin';
 import { useDensityInspection } from './useDensityInspection';
+import { getCityDensityBand, getGridDensityBand } from './densityBands';
 import { technicianColorMap } from './technicianRouteColor';
 
 const mapsPoint = ({ latitude, longitude }) => ({ lat: latitude, lng: longitude });
@@ -17,7 +18,7 @@ function useCityOutlines(map, areas, density, palette, highlighted) {
         layer.addGeoJson({ type: 'FeatureCollection', features });
         layer.setStyle(feature => {
             const city = countByCity.get(feature.getProperty('cityId'));
-            const band = density?.view === 'city' ? city?.legendBand ?? 0 : 0;
+            const band = density?.view === 'city' ? getCityDensityBand(city?.mappedCount) : 0;
             return {
                 clickable: false, strokeColor: palette.cityOutline,
                 strokeWeight: highlighted ? 3 : 1.5, strokeOpacity: highlighted ? 1 : 0.4,
@@ -96,7 +97,7 @@ function useDensityGrid(map, areas, density, palette) {
                 const { north, south, east, west } = cell.bounds;
                 const start = toPixel(north, west);
                 const end = toPixel(south, east);
-                context.fillStyle = palette.density[cell.legendBand];
+                context.fillStyle = palette.density[getGridDensityBand(cell.mappedCount)];
                 context.fillRect(start.x, start.y, end.x - start.x, end.y - start.y);
             };
             if (density.byArea) {
