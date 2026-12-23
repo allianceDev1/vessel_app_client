@@ -5,6 +5,7 @@ import { changeThemeColor, connection } from './redux/features/persisted/systemS
 import AppRoutes from './routes/AppRoutes';
 import Cookies from 'js-cookie'
 import PublicRoutes from './routes/PublicRoutes';
+import AuthCallback from './pages/auth/AuthCallback';
 
 
 function App() {
@@ -44,6 +45,7 @@ function App() {
   return (
     <div className="App" >
       <Routes>
+        <Route element={<AuthCallback />} path='/auth/callback' />
         <Route element={<PublicRoutes />} path='/p/*' />
         <Route element={<AppRoutes />} path='/*' />
       </Routes>

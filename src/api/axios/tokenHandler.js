@@ -1,65 +1,25 @@
-import axios from "axios";
-import Cookies from "js-cookie";
-import env from "../../config/env";
+import { centralAuth, isPublicCustomerPath } from "../../auth/centralAuth";
 
-let refreshPromise = null;
-
-export const rotateAccessToken = () => {
-    if (refreshPromise) {
-        return refreshPromise;
-    }
-
-    refreshPromise = (async () => {
-        const refreshToken = Cookies.get("_rfs_tkn");
-        if (!refreshToken) {
-            throw new Error("No refresh token available");
-        }
-
-        const { data } = await axios.post(
-            `${env.API.TIMETRACK}/s/v2/auth/rotate-token`,
-            { refresh_token: refreshToken },
-            { headers: { "Content-Type": "application/json" } }
-        );
-
-        const payload = data?.data || data;
-        const accessToken = payload?.access_token;
-        const newRefreshToken = payload?.refresh_token;
-
-        if (!accessToken) {
-            throw new Error("Failed to rotate access token");
-        }
-
-        const cookieOptions = {
-            secure: false,
-            sameSite: "lax",
-            path: "/",
-            expires: 40,
-        };
-
-        Cookies.set("_acc_tkn", accessToken, cookieOptions);
-        if (newRefreshToken) {
-            Cookies.set("_rfs_tkn", newRefreshToken, cookieOptions);
-        }
-
-        return accessToken;
-    })().finally(() => {
-        refreshPromise = null;
-    });
-
-    return refreshPromise;
-};
+export const rotateAccessToken = () => centralAuth.silentRefresh();
 
 export const handleTokenError = async (originalRequest) => {
     originalRequest._retry = true;
 
-    try {
-        const accessToken = await rotateAccessToken();
+    const accessToken = await centralAuth.silentRefresh();
+    if (accessToken) {
+        originalRequest.headers = originalRequest.headers || {};
         originalRequest.headers["Authorization"] = `Bearer ${accessToken}`;
 
         const { recallAxios } = await import("./axiosConfig");
         return recallAxios(originalRequest);
-    } catch (err) {
-        window.location.href = env.REDIRECT_URL;
-        return Promise.reject(err);
     }
+
+    if (!isPublicCustomerPath() && !window.location.pathname.startsWith("/auth/callback")) {
+        await centralAuth.startSsoLogin();
+    }
+
+    return Promise.reject({
+        code: 401,
+        message: "Session expired. Redirecting to sign in.",
+    });
 };

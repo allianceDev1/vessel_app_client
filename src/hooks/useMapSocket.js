@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { io } from 'socket.io-client';
-import Cookies from 'js-cookie';
 import env from '../config/env';
+import { centralAuth } from '../auth/centralAuth';
 import { setSocketStatus } from '../redux/features/mapSlice';
 
 /**
@@ -18,6 +18,7 @@ export const useMapSocket = ({
 }) => {
     const dispatch = useDispatch();
     const socketRef = useRef(null);
+    const [accessToken, setAccessToken] = useState(() => centralAuth.getAccessToken());
 
     // Keep handlers in refs to avoid socket reconnects when handlers change
     const handlersRef = useRef({
@@ -45,8 +46,18 @@ export const useMapSocket = ({
     ]);
 
     useEffect(() => {
-        const token = Cookies.get('_acc_tkn');
-        if (!token) {
+        setAccessToken(centralAuth.getAccessToken());
+        return centralAuth.subscribe(({ accessToken }) => {
+            setAccessToken(accessToken);
+        });
+    }, []);
+
+    useEffect(() => {
+        if (!accessToken) {
+            if (socketRef.current) {
+                socketRef.current.disconnect();
+                socketRef.current = null;
+            }
             dispatch(setSocketStatus('disconnected'));
             return;
         }
@@ -56,8 +67,11 @@ export const useMapSocket = ({
         dispatch(setSocketStatus('connecting'));
 
         const socket = io(serverUrl, {
-            auth: {
-                token: `Bearer ${token}`,
+            auth: (cb) => {
+                const currentToken = centralAuth.getAccessToken();
+                cb({
+                    token: currentToken ? `Bearer ${currentToken}` : '',
+                });
             },
             transports: ['websocket', 'polling'],
             reconnectionAttempts: 10,
@@ -70,13 +84,17 @@ export const useMapSocket = ({
             dispatch(setSocketStatus('connected'));
         });
 
-        socket.on('disconnect', (reason) => {
+        socket.on('disconnect', () => {
             dispatch(setSocketStatus('disconnected'));
         });
 
         socket.on('connect_error', (err) => {
             console.warn('Socket connect error:', err?.message);
             dispatch(setSocketStatus('disconnected'));
+            if (!socket.active && /expired/i.test(err?.message || '')) {
+                // A successful refresh changes accessToken and creates a fresh connection.
+                centralAuth.silentRefresh().catch(() => {});
+            }
         });
 
         // 1. Technician location updates
@@ -115,15 +133,13 @@ export const useMapSocket = ({
         });
 
         return () => {
-            if (socket) {
-                socket.disconnect();
-            }
+            socket.disconnect();
+            socketRef.current = null;
             dispatch(setSocketStatus('disconnected'));
         };
-    }, [dispatch]);
+    }, [dispatch, accessToken]);
 
     return socketRef;
 };
 
 export default useMapSocket;
-
