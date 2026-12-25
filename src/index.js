@@ -14,25 +14,33 @@ import { queryClient } from './lib/react-query'
 
 
 
-const root = ReactDOM.createRoot(document.getElementById('root'));
+// The legacy host is cross-site to Central Auth. Move the browser before starting PKCE.
+if (window.location.hostname === 'vessel.alliancedev.in') {
+  const destination = new URL('https://vessel.alliancewatersolutions.com');
+  if (window.location.pathname !== '/auth/callback') {
+    destination.pathname = window.location.pathname;
+    destination.search = window.location.search;
+    destination.hash = window.location.hash;
+  }
+  window.location.replace(destination.href);
+} else {
+  const root = ReactDOM.createRoot(document.getElementById('root'));
+  root.render(
+    <React.StrictMode>
+      <Provider store={store}>
+        <PersistGate loading={null} persistor={persistor}>
+          <QueryClientProvider client={queryClient}>
+            <BrowserRouter>
+              <App />
+              <Toaster />
+              <Dialog />
+              <Modal />
+            </BrowserRouter>
+          </QueryClientProvider>
+        </PersistGate>
+      </Provider>
+    </React.StrictMode>
+  );
 
-
-
-root.render(
-  <React.StrictMode>
-    <Provider store={store}>
-      <PersistGate loading={null} persistor={persistor}>
-        <QueryClientProvider client={queryClient}>
-          <BrowserRouter>
-            <App />
-            <Toaster />
-            <Dialog />
-            <Modal />
-          </BrowserRouter>
-        </QueryClientProvider>
-      </PersistGate>
-    </Provider>
-  </React.StrictMode>
-);
-
-window.__TANSTACK_QUERY_CLIENT__ = queryClient;
+  window.__TANSTACK_QUERY_CLIENT__ = queryClient;
+}
