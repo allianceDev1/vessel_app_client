@@ -1,4 +1,5 @@
 import { handleTokenError } from "../tokenHandler";
+import { centralAuth, isPublicCustomerPath } from "../../../auth/centralAuth";
 import env from "../../../config/env";
 
 export const responseSuccess = (response) => response.data.data || response.data;
@@ -21,28 +22,34 @@ export const responseError = async (error) => {
 
     const { status, data } = error.response;
 
-    // 🧩 Normalize code (works for both new + old)
+    // Normalize code (works for both new + old)
     const code =
         data?.code ||
         data?.statusCode ||
         status ||
         null;
 
-    // 🧩 Normalize message
+    // Normalize message
     const message =
         data?.error?.message || // new format
         data?.message ||        // old format
         error.message ||
         "Something went wrong";
 
-
-    if (code === 401 && !originalRequest?._retry) {
+    if (code === 401 && originalRequest && !originalRequest._retry && !isPublicCustomerPath()) {
         return await handleTokenError(originalRequest);
     }
 
-    if ([401, 403].includes(code)) {
-        window.location.href = env.REDIRECT_URL;
-        return;
+    if (code === 401 && !isPublicCustomerPath()) {
+        if (!window.location.pathname.startsWith("/auth/callback")) {
+            await centralAuth.startSsoLogin();
+        }
+        return Promise.reject({ code, message });
+    }
+
+    if (code === 403 && !isPublicCustomerPath()) {
+        window.location.href = `${env.REDIRECT_URL}?page=home`;
+        return Promise.reject({ code, message });
     }
 
     if (error?.code === "ECONNABORTED") {

@@ -7,7 +7,9 @@ import { clearQueryData } from '../../../lib/react-query'
 import env from '../../../config/env'
 import { doDialog, page, toast } from '../../../redux/features/non_persisted/miniSystemSlice'
 import { changeThemeColor } from '../../../redux/features/persisted/systemSlice'
+import { setUser } from '../../../redux/features/persisted/userSlice'
 import { resetMemory } from '../../../redux/features/memoryActions'
+import { centralAuth } from '../../../auth/centralAuth'
 
 const THEME_CYCLE = { 'os-default': 'dark', 'dark': 'light', 'light': 'os-default' }
 const THEME_LABELS = { 'os-default': 'System', 'dark': 'Dark', 'light': 'Light' }
@@ -59,6 +61,27 @@ const Settings = () => {
         dispatch(changeThemeColor(next))
     }
 
+    const handleSignOut = () => {
+        dispatch(doDialog.confirm({
+            message: 'Sign out of your Alliance session on this browser?',
+            accept: {
+                label: 'Sign Out',
+                theme: 'danger',
+                onClick: async () => {
+                    try {
+                        await centralAuth.logout({ redirectToLogin: false });
+                    } catch (error) {
+                        window.alert(error.message);
+                        return;
+                    }
+                    await clearQueryData();
+                    dispatch(setUser(null));
+                    await centralAuth.startSsoLogin({ returnTo: '/tech' });
+                }
+            }
+        }))
+    }
+
     const Item = ({ icon, label, onClick, action }) => (
         <div className="menu" onClick={onClick}>
             <div className="icon">{icon}</div>
@@ -86,9 +109,14 @@ const Settings = () => {
 
                 {Item({ icon: <TbFileText />, label: 'Privacy Policy', onClick: () => window.open('https://awsllp.gitbook.io/workers/privacy-policy', '_blank') })}
                 {Item({ icon: <TbFileText />, label: 'Terms and Conditions', onClick: () => window.open('https://awsllp.gitbook.io/workers/terms-of-service', '_blank') })}
-                <div className="menu danger-menu" onClick={() => { window.location.href = env.REDIRECT_URL }}>
+                <div className="menu danger-menu" onClick={() => { window.location.href = `${env.REDIRECT_URL}?page=home` }}>
                     <div className="icon"><TbLogout /></div>
                     <div className="label"><p className="label-name">Exit</p></div>
+                    <div className="action"><TbArrowRight /></div>
+                </div>
+                <div className="menu danger-menu" onClick={handleSignOut}>
+                    <div className="icon"><TbLogout /></div>
+                    <div className="label"><p className="label-name">Sign Out</p></div>
                     <div className="action"><TbArrowRight /></div>
                 </div>
             </div>

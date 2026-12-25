@@ -1,19 +1,21 @@
-import Cookies from "js-cookie";
-import { rotateAccessToken } from "../tokenHandler";
+import { centralAuth, isPublicCustomerPath } from "../../../auth/centralAuth";
 
 export const requestConfig = async (config) => {
-  let token = Cookies.get("_acc_tkn");
-  if (!token && Cookies.get("_rfs_tkn")) {
-    try {
-      token = await rotateAccessToken();
-    } catch {
-      // Handled by response interceptor if request fails
+  if (!isPublicCustomerPath()) {
+    let token = centralAuth.getAccessToken();
+    if (!token && !window.location.pathname.startsWith("/auth/callback")) {
+      try {
+        token = await centralAuth.silentRefresh();
+      } catch {
+        // Handled by response interceptor if request fails
+      }
+    }
+    if (token) {
+      config.headers = config.headers || {};
+      config.headers["Authorization"] = `Bearer ${token}`;
     }
   }
-  if (token) {
-    config.headers["Authorization"] = `Bearer ${token}`;
-  }
-  config.timeout = 10000;
+  config.timeout = config.timeout || 10000;
   return config;
 };
 
