@@ -6,7 +6,6 @@ import {
     IconChevronDown,
     IconBrightnessFilled,
     IconHome,
-    IconLayoutGrid,
     IconLogout2,
     IconMenu2,
     IconMoon,
@@ -26,10 +25,6 @@ import { useSelector, useDispatch } from 'react-redux';
 import { setThemeCookie } from '../../../utils/helpers/theme-cookie'
 import { getUserProfileImagePath } from '../../../utils/helpers/image-helpers';
 import { changeThemeColor } from '../../../redux/features/persisted/systemSlice';
-import { setUser } from '../../../redux/features/persisted/userSlice';
-import { doDialog } from '../../../redux/features/non_persisted/miniSystemSlice';
-import { clearQueryData } from '../../../lib/react-query';
-import { centralAuth } from '../../../auth/centralAuth';
 import env from '../../../config/env';
 
 
@@ -69,27 +64,6 @@ const ControllerLayout = ({ children }) => {
         setNavbarShow(false)
         setOpenSubmenu(null)
     }
-
-    const handleSignOut = () => {
-        dispatch(doDialog.confirm({
-            message: 'Sign out of your Alliance session on this browser?',
-            accept: {
-                label: 'Sign Out',
-                theme: 'danger',
-                onClick: async () => {
-                    try {
-                        await centralAuth.logout({ redirectToLogin: false });
-                    } catch (error) {
-                        window.alert(error.message);
-                        return;
-                    }
-                    await clearQueryData();
-                    dispatch(setUser(null));
-                    await centralAuth.startSsoLogin({ returnTo: '/controller/home' });
-                }
-            }
-        }));
-    };
 
     const handleSubmenuToggle = (name) => {
         setOpenSubmenu(prev => prev === name ? null : name)
@@ -229,8 +203,8 @@ const ControllerLayout = ({ children }) => {
                             </div>
                             <div
                                 className="profile-action"
-                                onClick={handleSignOut}
-                                title="Sign Out"
+                                onClick={() => window.location.href = `${env.REDIRECT_URL}?page=home`}
+                                title="Home Software"
                             >
                                 <IconLogout2 size={15} />
                             </div>
@@ -286,17 +260,6 @@ const ControllerLayout = ({ children }) => {
                     </div>
 
                     <div className="header-right">
-                        {/* Home Software */}
-                        <button
-                            type="button"
-                            className="header-btn"
-                            onClick={() => window.location.href = `${env.REDIRECT_URL}?page=home`}
-                            title="Home Software"
-                            aria-label="Home Software"
-                        >
-                            <IconLayoutGrid size={18} />
-                        </button>
-
                         {/* Theme toggle */}
                         <button
                             className="header-btn theme-btn"
