@@ -263,6 +263,14 @@ export function createCentralAuthClient({
           res = await executeRefreshCall(csrf);
         }
 
+        // If another tab/origin just rotated the refresh cookie inside Central Auth's grace window,
+        // wait briefly for the browser cookie jar to settle and retry once.
+        if (res.status === 409) {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          csrf = await fetchCsrfToken(true);
+          res = await executeRefreshCall(csrf);
+        }
+
         if (!res.ok) {
           clearMemoryAuth();
           return null;

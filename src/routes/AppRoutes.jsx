@@ -58,6 +58,7 @@ const Master = () => {
                     first_name: response?.first_name,
                     last_name: response?.last_name,
                     designation: response?.designation,
+                    profile_image: response?.profile_image || null,
                     allowed_origins: response?.allowed_origins || []
                 }));
                 setLoading(false);
