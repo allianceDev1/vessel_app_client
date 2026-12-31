@@ -46,6 +46,9 @@ const ProductPackageFeezeHistory = React.lazy(() => import('../components/module
 const ProductLogInfo = React.lazy(() => import('../components/modules/controller/service-job/ProductLogInfo'))
 const PurchaseLogInfo = React.lazy(() => import('../components/modules/controller/service-job/PurchaseLogInfo'))
 const Subscriptions = React.lazy(() => import("../pages/controller/subscriptions/Subscriptions"))
+const Notifications = React.lazy(() => import("../pages/controller/notifications/Notifications"))
+const NotificationReport = React.lazy(() => import("../components/charts/notification/NotificationReport"))
+const NotificationTable = React.lazy(() => import("../components/modules/controller/notifications/NotificationTable"))
 const RunningKms = React.lazy(() => import("../pages/controller/running-kms/RunningKms"))
 const EligibilityRules = React.lazy(() => import("../pages/controller/eligibility-rules/EligibilityRules"))
 const CreateRule = React.lazy(() => import("../pages/controller/eligibility-rules/CreateRule"))
@@ -139,6 +142,15 @@ const Controller = () => {
 
                     {/* Subscriptions */}
                     <Route path='/subscriptions' element={<PrivateRoute element={<Subscriptions />} isAuthenticated={isAuthenticated} />} />
+
+                    {/* Notifications */}
+                    <Route path='/notifications' element={<PrivateRoute element={<Notifications />} isAuthenticated={isAuthenticated} />}>
+                        <Route index element={<NotificationReport />} />
+                        <Route path="list" element={<NotificationTable mode="all" />} />
+                        <Route path="failed" element={<NotificationTable mode="failed" />} />
+                        <Route path="pending" element={<NotificationTable mode="pending" />} />
+                        <Route path="skipped" element={<NotificationTable mode="skipped" />} />
+                    </Route>
 
                     {/* App Config */}
                     <Route path='/app-config' element={<PrivateRoute element={<AppConfig />} isAuthenticated={isAuthenticated} />} />

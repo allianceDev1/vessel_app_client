@@ -59,3 +59,15 @@ test('keeps the client signed in if logout fails after a fresh CSRF retry', asyn
   expect(client.getAccessToken()).toBe('access');
   expect(global.fetch.mock.calls[5][1].headers['X-CSRF-Token']).toBe('third');
 });
+
+test('retries silentRefresh once on 409 conflict during concurrent cookie rotation', async () => {
+  const client = createCentralAuthClient(options);
+  global.fetch = jest.fn()
+    .mockResolvedValueOnce(response(200, { csrf_token: 'csrf-1' }))
+    .mockResolvedValueOnce(response(409, { message: 'Refresh token was just rotated. Please retry.' }))
+    .mockResolvedValueOnce(response(200, { csrf_token: 'csrf-2' }))
+    .mockResolvedValueOnce(response(200, { access_token: 'rotated-access' }));
+
+  await expect(client.silentRefresh()).resolves.toBe('rotated-access');
+  expect(global.fetch).toHaveBeenCalledTimes(4);
+});
