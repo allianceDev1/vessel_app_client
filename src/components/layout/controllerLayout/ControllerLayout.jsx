@@ -3,6 +3,7 @@ import './controllerLayout.scss';
 import BrandLogo from '../../../assets/images/icons/alliance-logo.png';
 import {
     IconBell,
+    IconBellRinging,
     IconChevronDown,
     IconBrightnessFilled,
     IconHome,
@@ -38,6 +39,7 @@ const MENU_ITEMS = [
     { key: "registered", title: "Registered", icon: <IconPaperclip />, url: '/controller/registered', hide: false },
     { key: "completed", title: "Completed", icon: <IconClipboardText />, url: '/controller/completed', hide: false },
     { key: "subscriptions", title: "Subscriptions", icon: <IconCrown />, url: '/controller/subscriptions', hide: false },
+    { key: "notifications", title: "Notifications", icon: <IconBellRinging />, url: '/controller/notifications', hide: false },
     { key: "app-config", title: "App config", icon: <IconDropletCog />, url: '/controller/app-config', hide: false }
 ]
 
