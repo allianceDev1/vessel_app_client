@@ -23,7 +23,7 @@ import {
 } from '@tabler/icons-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import Cookies from 'js-cookie';
+import { setThemeCookie } from '../../../utils/helpers/theme-cookie';
 import { getDummyProfileImagePath, getUserProfileImagePath } from '../../../utils/helpers/image-helpers';
 import { changeThemeColor } from '../../../redux/features/persisted/systemSlice';
 import env from '../../../config/env';
