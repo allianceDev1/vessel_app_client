@@ -52,6 +52,7 @@ const AuthCallback = () => {
             first_name: profile?.first_name,
             last_name: profile?.last_name,
             designation: profile?.designation,
+            profile_image: profile?.profile_image || null,
             allowed_origins: allowedOrigins,
           })
         );

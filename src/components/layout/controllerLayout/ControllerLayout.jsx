@@ -24,7 +24,7 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import Cookies from 'js-cookie';
-import { getUserProfileImagePath } from '../../../utils/helpers/image-helpers';
+import { getDummyProfileImagePath, getUserProfileImagePath } from '../../../utils/helpers/image-helpers';
 import { changeThemeColor } from '../../../redux/features/persisted/systemSlice';
 import env from '../../../config/env';
 
@@ -55,10 +55,18 @@ const ControllerLayout = ({ children }) => {
     const [navbarShow, setNavbarShow] = useState(false)
     const [openSubmenu, setOpenSubmenu] = useState(null)
 
+    const [profileImageError, setProfileImageError] = useState(false)
+
     const { page } = useSelector((state) => state.miniSystem)
     const { user } = useSelector((state) => state.user)
     const { internet, theme } = useSelector((state) => state.system)
-    const userProfileImage = getUserProfileImagePath(user?.first_name)
+    const profileName = user?.first_name || user?.last_name
+    const fallbackProfileImage = getDummyProfileImagePath(profileName)
+    const userProfileImage = getUserProfileImagePath(profileName, user?.profile_image, 'small')
+
+    useEffect(() => {
+        setProfileImageError(false)
+    }, [userProfileImage])
 
     // ── Navigation helpers ───────────────────────────────────────────────────
     const handleMenuClick = (path) => {
@@ -201,7 +209,13 @@ const ControllerLayout = ({ children }) => {
                     <div className="footer-section">
                         <div className="profile">
                             <div className="profile-image">
-                                <img src={userProfileImage || BrandLogo} alt="profile" />
+                                <img
+                                    src={profileImageError ? fallbackProfileImage : (userProfileImage || BrandLogo)}
+                                    alt="profile"
+                                    onError={() => {
+                                        if (!profileImageError) setProfileImageError(true)
+                                    }}
+                                />
                                 <span className={`network-dot ${internet ? 'online' : "offline"}`} />
                             </div>
                             <div className="profile-name">
