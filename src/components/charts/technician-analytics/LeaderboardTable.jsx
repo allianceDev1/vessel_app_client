@@ -108,9 +108,14 @@ const LeaderboardTable = ({ rows = [], onSelectTechnician, topComponents }) => {
             ),
         },
         {
-            header: 'Utilization',
-            accessorKey: 'utilization_pct',
-            cell: ({ getValue }) => `${Number(getValue() || 0).toFixed(0)}%`,
+            header: 'Efficiency',
+            accessorKey: 'work_time_ratio_pct',
+            cell: ({ row: { original } }) => (
+                <div className="metric-stack">
+                    <strong>{Number(original.work_time_ratio_pct || 0).toFixed(0)}% work</strong>
+                    <small className="muted">{Number(original.utilization_pct || 0).toFixed(0)}% span</small>
+                </div>
+            ),
         },
         {
             header: 'Distance',
