@@ -45,6 +45,37 @@ export const NOTIFICATION_DATE_TYPES = [
     { value: 'CREATED_AT', label: 'Created Date' },
 ];
 
+export const RECOVERABLE_SKIP_REASONS = [
+    'MISSING_WHATSAPP_NUMBER',
+    'INVALID_WHATSAPP_NUMBER',
+    'TEMPLATE_NOT_CONFIGURED',
+    'CONFIG_DISABLED',
+    'DRY_RUN',
+    'ALERT_WINDOW_EXPIRED',
+];
+
+export const WHATSAPP_SKIP_REASONS = [
+    'MISSING_WHATSAPP_NUMBER',
+    'INVALID_WHATSAPP_NUMBER',
+];
+
+export const RECIPIENT_META_ERROR_CODES = ['131009', '131026', '131047', '131051', '131052', '131053'];
+
+export const isRecoverableNotification = (item) => {
+    if (!item) return false;
+    if (typeof item.recoverable === 'boolean') return item.recoverable;
+    if (item.status === 'FAILED') return true;
+    if (item.status === 'SKIPPED') return RECOVERABLE_SKIP_REASONS.includes(item.skip_reason);
+    return false;
+};
+
+export const isWhatsappFixRequired = (item) => {
+    if (!item) return false;
+    if (item.status === 'SKIPPED' && WHATSAPP_SKIP_REASONS.includes(item.skip_reason)) return true;
+    if (item.status === 'FAILED' && RECIPIENT_META_ERROR_CODES.includes(String(item?.last_error?.code || ''))) return true;
+    return false;
+};
+
 export const formatSkipReason = (reason) => {
     if (!reason) return '—';
     const found = NOTIFICATION_SKIP_REASONS.find((r) => r.value === reason);
