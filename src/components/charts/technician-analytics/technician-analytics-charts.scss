@@ -1,0 +1,283 @@
+.tech-analytics-period-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+    border-radius: 16px;
+    background-color: var(--surface-1);
+    border: 1px solid var(--border-light);
+    margin-bottom: 18px;
+
+    .period-top-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .mode-segmented {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px;
+        border-radius: 999px;
+        background-color: var(--surface-2);
+        border: 1px solid var(--border-light);
+
+        .mode-segment {
+            border: none;
+            background: transparent;
+            color: var(--text-secondary-alt);
+            font-size: 13px;
+            font-weight: 500;
+            padding: 7px 16px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+            white-space: nowrap;
+
+            &:hover {
+                color: var(--text-primary);
+            }
+
+            &.active {
+                background-color: var(--color-primary);
+                color: #fff;
+                font-weight: 600;
+                box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+            }
+        }
+    }
+
+    .period-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+    }
+
+    .period-fields-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 240px));
+        gap: 12px;
+        align-items: end;
+
+        @media (max-width: 640px) {
+            grid-template-columns: 1fr;
+        }
+
+        .field-item {
+            min-width: 0;
+
+            .ui-input-text-container {
+                width: 100%;
+
+                input,
+                select {
+                    height: 44px;
+                    background-color: var(--surface-2);
+                }
+            }
+        }
+    }
+
+    .period-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-top: 12px;
+        border-top: 1px dashed var(--border-light);
+
+        .p-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            color: var(--text-secondary-alt);
+            background-color: var(--surface-2);
+            border: 1px solid var(--border-light);
+
+            svg {
+                flex-shrink: 0;
+                font-size: 14px;
+            }
+
+            &.active {
+                border-color: var(--color-primary-border);
+                color: var(--color-primary-text);
+                background-color: var(--color-primary-bg);
+            }
+
+            small {
+                margin-left: 6px;
+                padding: 1px 6px;
+                border-radius: 999px;
+                background-color: rgba(0, 0, 0, 0.08);
+                font-weight: 600;
+            }
+        }
+    }
+}
+
+.tech-leaderboard-table {
+    .rank-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 34px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        background-color: var(--surface-2);
+        color: var(--text-secondary-alt);
+    }
+
+    .tech-name-cell {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+
+        small {
+            font-size: 11px;
+            color: var(--text-tertiary);
+        }
+    }
+
+    .score-cell {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 3px;
+
+        small {
+            font-size: 10px;
+            color: var(--text-tertiary);
+        }
+    }
+
+    .score-pill {
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+
+        &.band-top {
+            background-color: var(--color-success-bg);
+            color: var(--color-success-text);
+        }
+        &.band-steady {
+            background-color: var(--color-info-bg);
+            color: var(--color-info-text);
+        }
+        &.band-risk {
+            background-color: var(--color-danger-bg);
+            color: var(--color-danger-text);
+        }
+        &.band-muted {
+            background-color: var(--surface-2);
+            color: var(--text-tertiary);
+        }
+    }
+
+    .metric-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+
+        .muted {
+            font-size: 11px;
+            color: var(--text-tertiary);
+        }
+    }
+
+    .text-danger {
+        color: var(--color-danger-text);
+    }
+
+    .flag-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        font-size: 10px;
+        font-weight: 600;
+        padding: 2px 6px;
+        border-radius: 999px;
+        width: fit-content;
+
+        &.warning {
+            background-color: var(--color-warning-bg);
+            color: var(--color-warning-text);
+        }
+    }
+
+    .row-arrow {
+        color: var(--text-tertiary);
+    }
+}
+
+.delta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    width: fit-content;
+
+    &.positive {
+        background-color: var(--color-success-bg);
+        color: var(--color-success-text);
+    }
+    &.negative {
+        background-color: var(--color-danger-bg);
+        color: var(--color-danger-text);
+    }
+    &.neutral {
+        background-color: var(--surface-2);
+        color: var(--text-tertiary);
+    }
+}
+
+.tech-trend-card {
+    padding: 16px;
+    border-radius: 15px;
+    background-color: var(--surface-1);
+    border: 1px solid var(--border-light);
+
+    .trend-header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 14px;
+
+        h4 {
+            font-size: 15px;
+            font-weight: 600;
+        }
+        p {
+            font-size: 12px;
+            color: var(--text-tertiary);
+            text-transform: capitalize;
+        }
+    }
+
+    .trend-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .trend-empty {
+        padding: 40px 16px;
+        text-align: center;
+        font-size: 13px;
+        color: var(--text-tertiary);
+    }
+}
