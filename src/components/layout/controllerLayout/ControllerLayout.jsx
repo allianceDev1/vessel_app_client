@@ -18,6 +18,7 @@ import {
     IconClockStar,
     IconPaperclip,
     IconClipboardText,
+    IconChartBar,
     IconCrown,
     IconDropletCog,
 } from '@tabler/icons-react';
@@ -38,6 +39,7 @@ const MENU_ITEMS = [
     { key: "upcoming", title: "Upcoming", icon: <IconClockStar />, url: '/controller/upcoming?view_type=product&parent_type=ALL', hide: false },
     { key: "registered", title: "Registered", icon: <IconPaperclip />, url: '/controller/registered', hide: false },
     { key: "completed", title: "Completed", icon: <IconClipboardText />, url: '/controller/completed', hide: false },
+    { key: "technician-analytics", title: "Analytics", icon: <IconChartBar />, url: '/controller/technician-analytics', hide: false },
     { key: "subscriptions", title: "Subscriptions", icon: <IconCrown />, url: '/controller/subscriptions', hide: false },
     { key: "notifications", title: "Notifications", icon: <IconBellRinging />, url: '/controller/notifications', hide: false },
     { key: "app-config", title: "App config", icon: <IconDropletCog />, url: '/controller/app-config', hide: false }
@@ -214,8 +216,8 @@ const ControllerLayout = ({ children }) => {
                                 <span className={`network-dot ${internet ? 'online' : "offline"}`} />
                             </div>
                             <div className="profile-name">
-                                <h4>{user?.first_name} {user?.last_name}</h4>
-                                <p>{user?.designation}</p>
+                                <h4 title={`${user?.first_name || ''} ${user?.last_name || ''}`.trim()}>{user?.first_name} {user?.last_name}</h4>
+                                <p title={user?.designation || ''}>{user?.designation}</p>
                             </div>
                             <div
                                 className="profile-action"

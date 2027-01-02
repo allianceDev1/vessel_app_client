@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDispatch, useSelector } from 'react-redux';
-import { useParams } from 'react-router-dom';
-import { TbMapX, TbPencil, TbPlus, TbTrash } from 'react-icons/tb';
+import { useNavigate, useParams } from 'react-router-dom';
+import { TbChartBar, TbMapX, TbPencil, TbPlus, TbTrash } from 'react-icons/tb';
 import { api } from '../../../api';
 import AddAreaTech from '../../../components/forms/controller/update-area-tech/AddAreaTech';
 import UpdateAreaTech from '../../../components/forms/controller/update-area-tech/UpdateAreaTech';
@@ -39,6 +39,7 @@ const cityColumns = [
 
 const ViewWorker = () => {
     const dispatch = useDispatch();
+    const navigate = useNavigate();
     const queryClient = useQueryClient();
     const { worker_uuid } = useParams();
     const [deletingCity, setDeletingCity] = useState(null);
@@ -112,13 +113,18 @@ const ViewWorker = () => {
                 <>
                     <div className='worker-header'>
                         <h2>{worker.worker_name}</h2>
-                        {canManage && (
-                            <Button type='button' label='Add city access' icon={<TbPlus />} size='small'
-                                rounded severity='primary' onClick={() => dispatch(modal.push({
-                                    title: 'Add city access',
-                                    body: <AddAreaTech worker={worker} />
-                                }))} />
-                        )}
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            <Button type='button' label='Performance Report' icon={<TbChartBar />} size='small'
+                                outlined rounded severity='secondary'
+                                onClick={() => navigate(`/controller/technician-analytics/${encodeURIComponent(worker_uuid)}`)} />
+                            {canManage && (
+                                <Button type='button' label='Add city access' icon={<TbPlus />} size='small'
+                                    rounded severity='primary' onClick={() => dispatch(modal.push({
+                                        title: 'Add city access',
+                                        body: <AddAreaTech worker={worker} />
+                                    }))} />
+                            )}
+                        </div>
                     </div>
                     {worker.cities.length ? (
                         <Table columns={columns} data={worker.cities} tableKey='worker_cities' />
