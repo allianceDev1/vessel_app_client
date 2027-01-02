@@ -103,6 +103,7 @@ function useDebounce(value, delay = 400) {
 //   bulkActions      - fn(selectedRows, clearSelection) => JSX
 //   columnVisible    - { [accessorKey]: boolean } initial visibility
 //   columnListing    - { [accessorKey]: boolean } columns listing config
+//   onRowClick       - optional fn(rowOriginal, event) called when clicking a row
 // ─────────────────────────────────────────────────────────────────────────────
 const Table = ({
     columns = [],
@@ -116,6 +117,7 @@ const Table = ({
     bulkActions,
     columnVisible,
     columnListing,
+    onRowClick,
 }) => {
     const dispatch = useDispatch()
     const navigate = useNavigate()
@@ -347,9 +349,16 @@ const Table = ({
                                 table.getRowModel().rows.map(row => (
                                     <tr
                                         key={row.id}
-                                        style={row.original._rowStyle || {}}
+                                        style={{
+                                            ...(onRowClick ? { cursor: 'pointer' } : {}),
+                                            ...(row.original._rowStyle || {}),
+                                        }}
                                         className={`table-row ${row.original._rowClassName || ''}`}
                                         onClick={(e) => {
+                                            if (onRowClick) {
+                                                onRowClick(row.original, e)
+                                                return
+                                            }
                                             if (!row.original._rowNavigateUrl) return
 
                                             // Ctrl+Click (Windows/Linux) or Cmd+Click (Mac) → open in new tab

@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDispatch } from 'react-redux';
-import { TbEye, TbRefresh } from 'react-icons/tb';
+import { TbCheck, TbRefresh } from 'react-icons/tb';
 import { api } from '../../../../api';
 import Table from '../../../UI_Primitives/table/Table';
 import Button from '../../../UI_Primitives/buttons/Button';
@@ -13,6 +13,7 @@ import {
     NOTIFICATION_EVENT_LABEL,
     NOTIFICATION_STATUS_META,
     formatSkipReason,
+    isRecoverableNotification,
 } from '../../../../assets/javascript/pre_data/notification';
 import NotificationDetailModal from './NotificationDetailModal';
 
@@ -37,6 +38,7 @@ const NotificationTable = ({ mode = 'all' }) => {
     const events = searchParams.get('events') || '';
     const skipReason = searchParams.get('skip_reason') || '';
     const retryable = searchParams.get('retryable') || '';
+    const readyToRetry = mode === 'skipped' ? (searchParams.get('ready_to_retry') || '') : '';
 
     const tableKey = `notif_table_${mode}`;
 
@@ -52,10 +54,15 @@ const NotificationTable = ({ mode = 'all' }) => {
         if (!uuids.length) return;
         try {
             const res = await api.ssCv2Axios.post('/notifications/bulk-retry', { uuids });
+            const retriedCount = res?.retried_count ?? 0;
+            const skippedCount = res?.skipped_count ?? 0;
+            const summaryMsg = skippedCount > 0
+                ? `${retriedCount} queued for retry, ${skippedCount} skipped (not yet eligible).`
+                : `${retriedCount} notification(s) queued for retry.`;
             dispatch(toast.push({
-                type: 'success',
-                head: 'Retry Queued',
-                message: `${res?.retried_count ?? uuids.length} notification(s) queued for retry.`,
+                type: retriedCount > 0 ? 'success' : 'warning',
+                head: retriedCount > 0 ? 'Retry Queued' : 'No Eligible Notifications',
+                message: summaryMsg,
             }));
             clearSelection();
             queryClient.invalidateQueries({ queryKey: [tableKey] });
@@ -67,6 +74,17 @@ const NotificationTable = ({ mode = 'all' }) => {
                 message: err?.message || 'Could not queue notifications for retry.',
             }));
         }
+    };
+
+    const handleToggleReadyToRetry = () => {
+        const next = new URLSearchParams(searchParams);
+        if (readyToRetry === 'true') {
+            next.delete('ready_to_retry');
+        } else {
+            next.set('ready_to_retry', 'true');
+        }
+        next.set(`${tableKey}_page`, '0');
+        setSearchParams(next, { replace: true });
     };
 
     const handleQuickDateChange = (e) => {
@@ -104,27 +122,11 @@ const NotificationTable = ({ mode = 'all' }) => {
             );
         } else if (mode === 'skipped') {
             base.push({ header: 'Skip Reason', accessorKey: 'Skip Reason' });
+        } else if (mode === 'pending') {
+            base.push({ header: 'Expected Send', accessorKey: 'Expected Send' });
         } else {
             base.push({ header: 'Sent At', accessorKey: 'Sent At' });
         }
-
-        base.push({
-            id: 'actions',
-            header: 'View',
-            enableSorting: false,
-            enableHiding: false,
-            meta: { disableRowClick: true },
-            cell: ({ row }) => (
-                <Button
-                    icon={<TbEye />}
-                    size="small"
-                    outlined
-                    rounded
-                    severity="secondary"
-                    onClick={() => openDetailModal(row.original._uuid)}
-                />
-            ),
-        });
 
         return base;
         // eslint-disable-next-line
@@ -167,6 +169,7 @@ const NotificationTable = ({ mode = 'all' }) => {
         if (events) params.set('events', events);
         if (skipReason) params.set('skip_reason', skipReason);
         if (retryable) params.set('retryable', retryable);
+        if (readyToRetry) params.set('ready_to_retry', readyToRetry);
         if (fromDate) params.set('from_date', fromDate);
         if (endDate) params.set('end_date', endDate);
 
@@ -174,9 +177,10 @@ const NotificationTable = ({ mode = 'all' }) => {
 
         const transformed = (res?.data || []).map((item) => {
             const statusMeta = NOTIFICATION_STATUS_META[item.status] || {};
+            const recoverable = isRecoverableNotification(item);
             return {
                 _uuid: item.uuid,
-                disableCheckbox: item.status !== 'FAILED',
+                disableCheckbox: !recoverable,
                 'Scheduled Date': item.scheduled_at ? isoToDDMonYYYY(new Date(item.scheduled_at)) : '—',
                 Customer: item?.recipient?.name || '—',
                 CID: item?.recipient?.customer_id || '—',
@@ -189,6 +193,7 @@ const NotificationTable = ({ mode = 'all' }) => {
                 'Error Code': item?.last_error?.code || '—',
                 'Next Retry': item?.next_retry_at ? new Date(item.next_retry_at).toLocaleString() : 'Permanent',
                 'Skip Reason': formatSkipReason(item.skip_reason),
+                'Expected Send': item?.next_dispatch_at ? new Date(item.next_dispatch_at).toLocaleString() : '—',
                 'Sent At': item?.sent_at ? new Date(item.sent_at).toLocaleString() : '—',
                 _cellStyle: {
                     Status: {
@@ -202,9 +207,10 @@ const NotificationTable = ({ mode = 'all' }) => {
 
         return { data: transformed, total: res?.total || 0 };
         // eslint-disable-next-line
-    }, [mode, effectiveStatuses, fromDate, endDate, dateType, parentType, events, skipReason, retryable]);
+    }, [mode, effectiveStatuses, fromDate, endDate, dateType, parentType, events, skipReason, retryable, readyToRetry]);
 
     const singleDateValue = fromDate && fromDate === endDate ? fromDate : '';
+    const canBulkRetry = mode === 'failed' || mode === 'skipped';
 
     return (
         <div className="registered-service-table-container">
@@ -212,30 +218,44 @@ const NotificationTable = ({ mode = 'all' }) => {
                 columns={columns}
                 fetchFn={fetchNotifications}
                 columnVisible={columnVisibility}
-                queryKey={[tableKey, effectiveStatuses, fromDate, endDate, dateType, parentType, events, skipReason, retryable]}
+                queryKey={[tableKey, effectiveStatuses, fromDate, endDate, dateType, parentType, events, skipReason, retryable, readyToRetry]}
                 tableKey={tableKey}
-                rowCheckBox={mode === 'failed'}
+                rowCheckBox={canBulkRetry}
+                onRowClick={(row) => openDetailModal(row._uuid)}
                 topComponents={(
-                    <input
-                        type="date"
-                        value={singleDateValue}
-                        onChange={handleQuickDateChange}
-                        title="Filter specific day"
-                        style={{
-                            height: '32px',
-                            borderRadius: '999px',
-                            padding: '0 10px',
-                            border: '1px solid var(--border-light)',
-                            background: 'var(--surface-1)',
-                            color: 'var(--text-primary)',
-                            fontSize: '12px',
-                        }}
-                    />
+                    <div className="notif-table-actions">
+                        <input
+                            type="date"
+                            value={singleDateValue}
+                            onChange={handleQuickDateChange}
+                            title="Filter specific day"
+                            style={{
+                                height: '32px',
+                                borderRadius: '999px',
+                                padding: '0 10px',
+                                border: '1px solid var(--border-light)',
+                                background: 'var(--surface-1)',
+                                color: 'var(--text-primary)',
+                                fontSize: '12px',
+                            }}
+                        />
+                        {mode === 'skipped' && (
+                            <Button
+                                label={readyToRetry === 'true' ? 'Ready to Retry: ON' : 'Check Ready'}
+                                icon={<TbCheck />}
+                                size="small"
+                                outlined={readyToRetry !== 'true'}
+                                rounded
+                                severity={readyToRetry === 'true' ? 'success' : 'secondary'}
+                                onClick={handleToggleReadyToRetry}
+                            />
+                        )}
+                    </div>
                 )}
-                bulkActions={mode === 'failed'
+                bulkActions={canBulkRetry
                     ? (selectedRows, clearSelection) => (
                         <Button
-                            label="Retry Selected"
+                            label={mode === 'skipped' ? 'Re-check & Retry' : 'Retry Selected'}
                             icon={<TbRefresh />}
                             size="small"
                             rounded

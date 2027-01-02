@@ -50,6 +50,8 @@ const Notifications = React.lazy(() => import("../pages/controller/notifications
 const NotificationReport = React.lazy(() => import("../components/charts/notification/NotificationReport"))
 const NotificationTable = React.lazy(() => import("../components/modules/controller/notifications/NotificationTable"))
 const RunningKms = React.lazy(() => import("../pages/controller/running-kms/RunningKms"))
+const TechnicianAnalytics = React.lazy(() => import("../pages/controller/technician-analytics/TechnicianAnalytics"))
+const TechnicianProfileReport = React.lazy(() => import("../pages/controller/technician-analytics/TechnicianProfileReport"))
 const EligibilityRules = React.lazy(() => import("../pages/controller/eligibility-rules/EligibilityRules"))
 const CreateRule = React.lazy(() => import("../pages/controller/eligibility-rules/CreateRule"))
 const EligibilityRuleView = React.lazy(() => import("../pages/controller/eligibility-rules/EligibilityRuleView"))
@@ -176,6 +178,10 @@ const Controller = () => {
 
                     {/* Running Kms */}
                     <Route path='/running-kms/:month' element={<PrivateRoute element={<RunningKms />} isAuthenticated={isAuthenticated} />} />
+
+                    {/* Technician Analytics */}
+                    <Route path='/technician-analytics' element={<PrivateRoute element={<TechnicianAnalytics />} isAuthenticated={isAuthenticated} />} />
+                    <Route path='/technician-analytics/:technician_uuid' element={<PrivateRoute element={<TechnicianProfileReport />} isAuthenticated={isAuthenticated} />} />
 
                     {/* 404 */}
                     <Route path="/*" element={<Page404 />} />
